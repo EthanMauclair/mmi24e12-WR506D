@@ -60,9 +60,13 @@ class TacheScan
         $this->termineeAt = new \DateTimeImmutable();
     }
 
-    public function echouer(): void
+    /**
+     * @param string $raison INDISPONIBLE (IA non configurée), LIMITE (quota atteint) ou SANS_REPONSE
+     */
+    public function echouer(string $raison = 'SANS_REPONSE'): void
     {
         $this->statut = StatutScan::ECHEC;
+        $this->resultat = ['raison' => $raison];
         $this->termineeAt = new \DateTimeImmutable();
     }
 

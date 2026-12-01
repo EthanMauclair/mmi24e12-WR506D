@@ -2,7 +2,6 @@
 
 namespace App\Service\CodeBarres;
 
-use App\Enum\FormatVinyle;
 use Psr\Log\LoggerInterface;
 use Symfony\Component\HttpClient\RetryableHttpClient;
 use Symfony\Contracts\HttpClient\Exception\ExceptionInterface;
@@ -89,9 +88,6 @@ final class RechercheCodeBarres
             $isbn,
             trim($livre['title'].(empty($livre['subtitle']) ? '' : ' : '.$livre['subtitle'])),
             $livre['authors'][0]['name'] ?? null,
-            $livre['publishers'][0]['name'] ?? null,
-            $livre['number_of_pages'] ?? null,
-            $livre['publish_date'] ?? null,
             $livre['cover']['large'] ?? $livre['cover']['medium'] ?? null,
             array_map(static fn ($sujet) => $sujet['name'] ?? '', $livre['subjects'] ?? []),
         ) + ['source' => 'Open Library'];
@@ -112,9 +108,6 @@ final class RechercheCodeBarres
             $isbn,
             trim($livre['title'].(empty($livre['subtitle']) ? '' : ' : '.$livre['subtitle'])),
             $livre['authors'][0] ?? null,
-            $livre['publisher'] ?? null,
-            $livre['pageCount'] ?? null,
-            $livre['publishedDate'] ?? null,
             $livre['imageLinks']['thumbnail'] ?? null,
             $livre['categories'] ?? [],
         ) + ['source' => 'Google Books'];
@@ -125,7 +118,7 @@ final class RechercheCodeBarres
      *
      * @return array<string, mixed>
      */
-    private function livre(string $isbn, string $titre, ?string $auteur, ?string $editeur, mixed $nbPages, ?string $date, ?string $couverture, array $sujets): array
+    private function livre(string $isbn, string $titre, ?string $auteur, ?string $couverture, array $sujets): array
     {
         return [
             'type' => 'LIVRE',
@@ -133,12 +126,9 @@ final class RechercheCodeBarres
             'titre' => mb_substr($titre, 0, 150),
             'categorie' => self::categorieLivre($sujets),
             'couverture' => self::urlSecurisee($couverture),
-            'livre' => [
+            'details' => [
                 'isbn' => \strlen($isbn) <= 13 ? $isbn : null,
                 'auteur' => null === $auteur ? null : mb_substr($auteur, 0, 150),
-                'editeur' => null === $editeur ? null : mb_substr($editeur, 0, 100),
-                'nbPages' => \is_int($nbPages) && $nbPages > 0 ? $nbPages : null,
-                'anneeParution' => self::annee($date),
             ],
         ];
     }
@@ -168,33 +158,17 @@ final class RechercheCodeBarres
             return null;
         }
 
-        $supports = $disque['media'] ?? [];
-        $format = (string) ($supports[0]['format'] ?? '');
-        $formatVinyle = match (true) {
-            str_contains($format, '7"') => FormatVinyle::SINGLE_45T,
-            str_contains($format, 'Vinyl') || str_contains($format, '12"') => FormatVinyle::LP_33T,
-            default => FormatVinyle::AUTRE,
-        };
-
         return [
             'type' => 'VINYLE',
             // Base d'où viennent les informations, affichée sur la fiche (« Pré-rempli depuis MusicBrainz »)
             'source' => 'MusicBrainz',
             'code' => $ean,
             'titre' => mb_substr($disque['title'], 0, 150),
-            'categorie' => match (true) {
-                FormatVinyle::SINGLE_45T === $formatVinyle => ['Musique', 'Vinyles', 'Singles (45 tours)'],
-                \count($supports) >= 3 => ['Musique', 'Vinyles', 'Coffrets'],
-                default => ['Musique', 'Vinyles', 'Albums (33 tours)'],
-            },
+            'categorie' => 'Vinyle',
             'couverture' => 'https://coverartarchive.org/release/'.$disque['id'].'/front-500',
-            'vinyle' => [
+            'details' => [
                 'ean' => \strlen($ean) <= 13 ? $ean : null,
                 'artiste' => isset($disque['artist-credit'][0]['name']) ? mb_substr($disque['artist-credit'][0]['name'], 0, 150) : null,
-                'label' => isset($disque['label-info'][0]['label']['name']) ? mb_substr($disque['label-info'][0]['label']['name'], 0, 100) : null,
-                'anneeSortie' => self::annee($disque['date'] ?? null),
-                'format' => $formatVinyle->value,
-                'nbDisques' => max(1, \count($supports)),
             ],
         ];
     }
@@ -226,35 +200,17 @@ final class RechercheCodeBarres
      * ajoute « Comics » à un roman) : on retient la catégorie qui obtient le meilleur score.
      */
     private const MOTS_CLES_LIVRES = [
-        'Mangas' => [['manga'], 3],
-        'Comics' => [['comic', 'graphic novel', 'superhero'], 3],
-        'Bandes dessinées' => [['bande dessinée', 'bandes dessinées'], 3],
-        'Cuisine' => [['cook', 'cuisine', 'recipe', 'recette'], 3],
-        'Jeunesse' => [['juvenile', 'jeunesse', "children's"], 2],
-        'Science-fiction et fantasy' => [['science fiction', 'fantasy', 'science-fiction'], 2],
-        'Policiers et thrillers' => [['detective', 'thriller', 'policier', 'mystery', 'crime'], 2],
-        'Romans' => [['fiction', 'novel', 'roman', 'novela'], 1],
-    ];
-
-    private const SOUS_CATEGORIES_LIVRES = [
-        'Mangas' => 'BD, comics et mangas',
-        'Comics' => 'BD, comics et mangas',
-        'Bandes dessinées' => 'BD, comics et mangas',
-        'Cuisine' => 'Documentaires',
-        'Jeunesse' => 'Documentaires',
-        'Science-fiction et fantasy' => 'Romans',
-        'Policiers et thrillers' => 'Romans',
-        'Romans' => 'Romans',
+        'Manga' => [['manga'], 3],
+        'Bande dessinée' => [['comic', 'graphic novel', 'superhero', 'bande dessinée', 'bandes dessinées'], 3],
+        'Livre' => [['fiction', 'novel', 'roman', 'novela'], 1],
     ];
 
     /**
-     * Catégorie proposée d'après les sujets du livre (racine › sous-catégorie › catégorie).
+     * Nom de la catégorie proposée d'après les sujets du livre : Manga, Bande dessinée ou Livre.
      *
      * @param list<string> $sujets
-     *
-     * @return list<string>
      */
-    private static function categorieLivre(array $sujets): array
+    private static function categorieLivre(array $sujets): string
     {
         $scores = array_fill_keys(array_keys(self::MOTS_CLES_LIVRES), 0);
         foreach ($sujets as $sujet) {
@@ -271,14 +227,8 @@ final class RechercheCodeBarres
 
         arsort($scores);
         $meilleure = array_key_first($scores);
-        $categorie = $scores[$meilleure] > 0 ? $meilleure : 'Romans';
 
-        return ['Livres', self::SOUS_CATEGORIES_LIVRES[$categorie], $categorie];
-    }
-
-    private static function annee(?string $date): ?int
-    {
-        return null !== $date && 1 === preg_match('/\b(\d{4})\b/', $date, $correspondance) ? (int) $correspondance[1] : null;
+        return $scores[$meilleure] > 0 ? $meilleure : 'Livre';
     }
 
     private static function urlSecurisee(?string $url): ?string
