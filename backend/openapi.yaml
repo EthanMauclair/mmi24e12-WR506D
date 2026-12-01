@@ -1,0 +1,4937 @@
+# Contrat d'API de Penderie au format OpenAPI 3.1.
+# Il traduit docs/Contrat d'API - Appli Penderie.md (version 2) ; à tenir à jour avec les contrôleurs.
+# Lisible dans Swagger Editor (editor.swagger.io) ou importable dans Postman.
+openapi: "3.1.0"
+info:
+  title: "API Penderie"
+  version: "2.0.0"
+  description: "Traduction technique du contrat d'API (docs/Contrat d'API - Appli Penderie.md, version 2).\n\n- Connexion par **session** : POST /api/connexion renvoie un cookie HttpOnly, joint ensuite à chaque demande.\n- Tout ce qu'une personne ne peut pas voir répond **404**, jamais 403.\n- Les listes sont paginées par 20 : { elements, total, page, pages }.\n- Les messages sont traduits selon la langue du compte ou l'en-tête Accept-Language (fr, en, pt)."
+servers:
+  - url: "http://localhost:8080/api"
+    description: "Développement (Docker)"
+security:
+  - session: []
+tags:
+  - name: Compte
+  - name: Logements
+  - name: Articles
+  - name: "Marché"
+  - name: "Prêts"
+  - name: Looks
+  - name: Social
+  - name: Administrateur
+paths:
+  /inscription:
+    post:
+      tags:
+        - Compte
+      summary: "Créer un compte"
+      description: "**Qui :** Visiteur."
+      security:
+        - {}
+        - session: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                prenom:
+                  type: string
+                email:
+                  type: string
+                  format: email
+                dateNaissance:
+                  type: string
+                  format: date
+                pseudo:
+                  type: string
+                motDePasse:
+                  type: string
+                  minLength: 8
+                conditionsAcceptees:
+                  type: boolean
+              required:
+                - prenom
+                - email
+                - dateNaissance
+                - pseudo
+                - motDePasse
+                - conditionsAcceptees
+      responses:
+        "201":
+          description: "Créé"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Moi"
+        "422":
+          $ref: "#/components/responses/E422"
+  /connexion:
+    post:
+      tags:
+        - Compte
+      summary: "Se connecter (ouvre la session)"
+      description: "**Qui :** Visiteur."
+      security:
+        - {}
+        - session: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                email:
+                  type: string
+                motDePasse:
+                  type: string
+              required:
+                - email
+                - motDePasse
+      responses:
+        "200":
+          description: "Réussi"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Moi"
+        "401":
+          $ref: "#/components/responses/E401"
+        "429":
+          $ref: "#/components/responses/E429"
+  /deconnexion:
+    post:
+      tags:
+        - Compte
+      summary: "Se déconnecter"
+      description: "**Qui :** Connecté."
+      responses:
+        "204":
+          description: "Réussi, sans contenu"
+        "401":
+          $ref: "#/components/responses/E401"
+  /mot-de-passe/oubli:
+    post:
+      tags:
+        - Compte
+      summary: "Mot de passe oublié : réponse toujours neutre, e-mail si le compte existe"
+      description: "**Qui :** Visiteur."
+      security:
+        - {}
+        - session: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                email:
+                  type: string
+      responses:
+        "202":
+          description: "Accepté, traitement en arrière-plan"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Erreur"
+        "429":
+          $ref: "#/components/responses/E429"
+  /mot-de-passe/reinitialisation:
+    post:
+      tags:
+        - Compte
+      summary: "Choisir un nouveau mot de passe avec le jeton reçu par e-mail"
+      description: "**Qui :** Visiteur."
+      security:
+        - {}
+        - session: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                jeton:
+                  type: string
+                motDePasse:
+                  type: string
+                  minLength: 8
+              required:
+                - jeton
+                - motDePasse
+      responses:
+        "204":
+          description: "Réussi, sans contenu"
+        "422":
+          $ref: "#/components/responses/E422"
+  /moi:
+    get:
+      tags:
+        - Compte
+      summary: "Voir mon compte"
+      description: "**Qui :** Connecté."
+      responses:
+        "200":
+          description: "Réussi"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Moi"
+        "401":
+          $ref: "#/components/responses/E401"
+    patch:
+      tags:
+        - Compte
+      summary: "Changer mes réglages (public ou privé, langue, bio)"
+      description: "**Qui :** Connecté."
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                estPrive:
+                  type: boolean
+                langue:
+                  type: string
+                  enum:
+                    - fr
+                    - en
+                    - pt
+                bio:
+                  type:
+                    - string
+                    - "null"
+      responses:
+        "200":
+          description: "Réussi"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Moi"
+        "401":
+          $ref: "#/components/responses/E401"
+        "422":
+          $ref: "#/components/responses/E422"
+    delete:
+      tags:
+        - Compte
+      summary: "Supprimer mon compte (confirmation : mon nom d'utilisateur)"
+      description: "**Qui :** Connecté."
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                confirmation:
+                  type: string
+              required:
+                - confirmation
+      responses:
+        "204":
+          description: "Réussi, sans contenu"
+        "401":
+          $ref: "#/components/responses/E401"
+        "422":
+          $ref: "#/components/responses/E422"
+  /moi/avatar:
+    post:
+      tags:
+        - Compte
+      summary: "Changer ma photo de profil"
+      description: "**Qui :** Connecté."
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                photo:
+                  type: string
+                  format: binary
+              required:
+                - photo
+      responses:
+        "200":
+          description: "Réussi"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Moi"
+        "401":
+          $ref: "#/components/responses/E401"
+        "422":
+          $ref: "#/components/responses/E422"
+    delete:
+      tags:
+        - Compte
+      summary: "Retirer ma photo de profil"
+      description: "**Qui :** Connecté."
+      responses:
+        "204":
+          description: "Réussi, sans contenu"
+        "401":
+          $ref: "#/components/responses/E401"
+  /moi/mot-de-passe:
+    put:
+      tags:
+        - Compte
+      summary: "Changer mon mot de passe"
+      description: "**Qui :** Connecté."
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                actuel:
+                  type: string
+                nouveau:
+                  type: string
+                  minLength: 8
+              required:
+                - actuel
+                - nouveau
+      responses:
+        "204":
+          description: "Réussi, sans contenu"
+        "401":
+          $ref: "#/components/responses/E401"
+        "422":
+          $ref: "#/components/responses/E422"
+  /moi/tableau-de-bord:
+    get:
+      tags:
+        - Compte
+      summary: "Mon tableau de bord personnel"
+      description: "**Qui :** Connecté."
+      responses:
+        "200":
+          description: "Réussi"
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  abonnes:
+                    type: object
+                    properties:
+                      total:
+                        type: integer
+                      ceMois:
+                        type: integer
+                  articles:
+                    type: integer
+                  ventes:
+                    type: integer
+                  looks:
+                    type: object
+                    properties:
+                      publies:
+                        type: integer
+                      total:
+                        type: integer
+                  parCategorie:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        nom:
+                          type: string
+                        nombre:
+                          type: integer
+        "401":
+          $ref: "#/components/responses/E401"
+  /moi/rattachement:
+    post:
+      tags:
+        - Compte
+      summary: "Demander le rattachement à un adulte"
+      description: "**Qui :** Mineur."
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                pseudo:
+                  type: string
+              required:
+                - pseudo
+      responses:
+        "201":
+          description: "Créé"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Moi"
+        "401":
+          $ref: "#/components/responses/E401"
+        "403":
+          $ref: "#/components/responses/E403"
+        "404":
+          $ref: "#/components/responses/E404"
+        "422":
+          $ref: "#/components/responses/E422"
+    put:
+      tags:
+        - Compte
+      summary: "Changer d'adulte (demande en attente)"
+      description: "**Qui :** Mineur."
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                pseudo:
+                  type: string
+              required:
+                - pseudo
+      responses:
+        "200":
+          description: "Réussi"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Moi"
+        "401":
+          $ref: "#/components/responses/E401"
+        "403":
+          $ref: "#/components/responses/E403"
+        "404":
+          $ref: "#/components/responses/E404"
+        "422":
+          $ref: "#/components/responses/E422"
+    delete:
+      tags:
+        - Compte
+      summary: "Annuler ma demande de rattachement"
+      description: "**Qui :** Mineur."
+      responses:
+        "204":
+          description: "Réussi, sans contenu"
+        "401":
+          $ref: "#/components/responses/E401"
+        "404":
+          $ref: "#/components/responses/E404"
+        "422":
+          $ref: "#/components/responses/E422"
+  /moi/rattachements:
+    get:
+      tags:
+        - Compte
+      summary: "Demandes de rattachement reçues"
+      description: "**Qui :** Adulte."
+      responses:
+        "200":
+          description: "Réussi"
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    id:
+                      type: integer
+                    mineur:
+                      $ref: "#/components/schemas/Membre"
+                    statut:
+                      type: string
+                    createdAt:
+                      type: string
+                      format: date-time
+        "401":
+          $ref: "#/components/responses/E401"
+  /rattachements/{id}/acceptation:
+    post:
+      tags:
+        - Compte
+      summary: "Accepter un rattachement : le mineur rejoint mes logements"
+      description: "**Qui :** L'adulte visé."
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: "Réussi"
+          content:
+            application/json:
+              schema: {}
+        "401":
+          $ref: "#/components/responses/E401"
+        "404":
+          $ref: "#/components/responses/E404"
+        "422":
+          $ref: "#/components/responses/E422"
+  /rattachements/{id}:
+    delete:
+      tags:
+        - Compte
+      summary: "Refuser un rattachement"
+      description: "**Qui :** L'adulte visé."
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: "Réussi, sans contenu"
+        "401":
+          $ref: "#/components/responses/E401"
+        "404":
+          $ref: "#/components/responses/E404"
+        "422":
+          $ref: "#/components/responses/E422"
+  /logements:
+    get:
+      tags:
+        - Logements
+      summary: "Lister mes logements"
+      description: "**Qui :** Connecté."
+      responses:
+        "200":
+          description: "Réussi"
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/LogementResume"
+        "401":
+          $ref: "#/components/responses/E401"
+    post:
+      tags:
+        - Logements
+      summary: "Créer un logement"
+      description: "**Qui :** Adulte."
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                nom:
+                  type: string
+              required:
+                - nom
+      responses:
+        "201":
+          description: "Créé"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Logement"
+        "401":
+          $ref: "#/components/responses/E401"
+        "403":
+          $ref: "#/components/responses/E403"
+        "422":
+          $ref: "#/components/responses/E422"
+  /logements/{id}:
+    get:
+      tags:
+        - Logements
+      summary: "Voir un logement, ses pièces, stockages et membres"
+      description: "**Qui :** Membre."
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+        - name: categorie
+          in: query
+          required: false
+          description: "Filtre par catégorie"
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: "Réussi"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Logement"
+        "401":
+          $ref: "#/components/responses/E401"
+        "404":
+          $ref: "#/components/responses/E404"
+    patch:
+      tags:
+        - Logements
+      summary: "Renommer un logement"
+      description: "**Qui :** Membre adulte."
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                nom:
+                  type: string
+              required:
+                - nom
+      responses:
+        "200":
+          description: "Réussi"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Logement"
+        "401":
+          $ref: "#/components/responses/E401"
+        "403":
+          $ref: "#/components/responses/E403"
+        "404":
+          $ref: "#/components/responses/E404"
+        "422":
+          $ref: "#/components/responses/E422"
+  /logements/{id}/recherche:
+    get:
+      tags:
+        - Logements
+      summary: "Où est rangé… ? (recherche d'articles avec leur emplacement)"
+      description: "**Qui :** Membre."
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+        - name: q
+          in: query
+          required: false
+          description: "Texte recherché"
+          schema:
+            type: string
+      responses:
+        "200":
+          description: "Réussi"
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ArticleResume"
+        "401":
+          $ref: "#/components/responses/E401"
+        "404":
+          $ref: "#/components/responses/E404"
+  /logements/{id}/pieces:
+    post:
+      tags:
+        - Logements
+      summary: "Créer une pièce (type obligatoire, nom facultatif)"
+      description: "**Qui :** Membre adulte."
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                typeId:
+                  type: integer
+                nom:
+                  type:
+                    - string
+                    - "null"
+              required:
+                - typeId
+      responses:
+        "201":
+          description: "Créé"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Piece"
+        "401":
+          $ref: "#/components/responses/E401"
+        "403":
+          $ref: "#/components/responses/E403"
+        "404":
+          $ref: "#/components/responses/E404"
+        "422":
+          $ref: "#/components/responses/E422"
+  /logements/{id}/invitations:
+    post:
+      tags:
+        - Logements
+      summary: "Inviter un membre par son nom d'utilisateur"
+      description: "**Qui :** Membre adulte."
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                pseudo:
+                  type: string
+              required:
+                - pseudo
+      responses:
+        "201":
+          description: "Créé"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Invitation"
+        "401":
+          $ref: "#/components/responses/E401"
+        "403":
+          $ref: "#/components/responses/E403"
+        "404":
+          $ref: "#/components/responses/E404"
+        "422":
+          $ref: "#/components/responses/E422"
+  /logements/{id}/lien-invitation:
+    get:
+      tags:
+        - Logements
+      summary: "Obtenir le lien d'invitation"
+      description: "**Qui :** Membre adulte."
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: "Réussi"
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  code:
+                    type: string
+                  lien:
+                    type: string
+        "401":
+          $ref: "#/components/responses/E401"
+        "403":
+          $ref: "#/components/responses/E403"
+        "404":
+          $ref: "#/components/responses/E404"
+  /logements/{id}/membres/moi:
+    delete:
+      tags:
+        - Logements
+      summary: "Quitter le logement (seule façon de le supprimer, si je suis le dernier adulte)"
+      description: "**Qui :** Membre."
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                confirmation:
+                  const: true
+              required:
+                - confirmation
+      responses:
+        "204":
+          description: "Réussi, sans contenu"
+        "401":
+          $ref: "#/components/responses/E401"
+        "404":
+          $ref: "#/components/responses/E404"
+        "422":
+          $ref: "#/components/responses/E422"
+  /invitations/lien/{code}:
+    post:
+      tags:
+        - Logements
+      summary: "Demander à rejoindre un logement par son lien"
+      description: "**Qui :** Adulte connecté."
+      parameters:
+        - name: code
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "201":
+          description: "Créé"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Invitation"
+        "401":
+          $ref: "#/components/responses/E401"
+        "403":
+          $ref: "#/components/responses/E403"
+        "404":
+          $ref: "#/components/responses/E404"
+        "422":
+          $ref: "#/components/responses/E422"
+  /moi/invitations:
+    get:
+      tags:
+        - Logements
+      summary: "Invitations reçues et demandes à rejoindre mes logements"
+      description: "**Qui :** Connecté."
+      responses:
+        "200":
+          description: "Réussi"
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  recues:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/Invitation"
+                  demandes:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/Invitation"
+        "401":
+          $ref: "#/components/responses/E401"
+  /invitations/{id}:
+    get:
+      tags:
+        - Logements
+      summary: "Voir une invitation"
+      description: "**Qui :** Personne concernée."
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: "Réussi"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Invitation"
+        "401":
+          $ref: "#/components/responses/E401"
+        "404":
+          $ref: "#/components/responses/E404"
+    delete:
+      tags:
+        - Logements
+      summary: "Refuser une invitation ou une demande"
+      description: "**Qui :** Personne invitée, ou adulte du logement."
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: "Réussi, sans contenu"
+        "401":
+          $ref: "#/components/responses/E401"
+        "404":
+          $ref: "#/components/responses/E404"
+  /invitations/{id}/acceptation:
+    post:
+      tags:
+        - Logements
+      summary: "Accepter une invitation ou une demande"
+      description: "**Qui :** Personne invitée, ou adulte du logement."
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: "Réussi"
+          content:
+            application/json:
+              schema: {}
+        "401":
+          $ref: "#/components/responses/E401"
+        "404":
+          $ref: "#/components/responses/E404"
+  /pieces/{id}:
+    get:
+      tags:
+        - Logements
+      summary: "Voir une pièce et ses stockages"
+      description: "**Qui :** Membre."
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: "Réussi"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Piece"
+        "401":
+          $ref: "#/components/responses/E401"
+        "404":
+          $ref: "#/components/responses/E404"
+    patch:
+      tags:
+        - Logements
+      summary: "Renommer une pièce ou changer son type"
+      description: "**Qui :** Membre adulte."
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                typeId:
+                  type: integer
+                nom:
+                  type:
+                    - string
+                    - "null"
+      responses:
+        "200":
+          description: "Réussi"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Piece"
+        "401":
+          $ref: "#/components/responses/E401"
+        "403":
+          $ref: "#/components/responses/E403"
+        "404":
+          $ref: "#/components/responses/E404"
+        "422":
+          $ref: "#/components/responses/E422"
+    delete:
+      tags:
+        - Logements
+      summary: "Supprimer une pièce (avec ses stockages et ses articles)"
+      description: "**Qui :** Membre adulte."
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: "Réussi, sans contenu"
+        "401":
+          $ref: "#/components/responses/E401"
+        "403":
+          $ref: "#/components/responses/E403"
+        "404":
+          $ref: "#/components/responses/E404"
+  /pieces/{id}/stockages:
+    post:
+      tags:
+        - Logements
+      summary: "Créer un stockage"
+      description: "**Qui :** Membre adulte."
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                typeId:
+                  type: integer
+                nom:
+                  type:
+                    - string
+                    - "null"
+              required:
+                - typeId
+      responses:
+        "201":
+          description: "Créé"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Stockage"
+        "401":
+          $ref: "#/components/responses/E401"
+        "403":
+          $ref: "#/components/responses/E403"
+        "404":
+          $ref: "#/components/responses/E404"
+        "422":
+          $ref: "#/components/responses/E422"
+  /pieces/{id}/articles:
+    get:
+      tags:
+        - Logements
+      summary: "Articles d'une pièce (prêtés masqués)"
+      description: "**Qui :** Membre."
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+        - name: categorie
+          in: query
+          required: false
+          description: "Filtre par catégorie"
+          schema:
+            type: integer
+        - name: page
+          in: query
+          required: false
+          description: "Numéro de page (20 éléments par page)"
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: "Réussi"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - allOf:
+                      - $ref: "#/components/schemas/Page"
+                      - type: object
+                        properties:
+                          elements:
+                            type: array
+                            items:
+                              $ref: "#/components/schemas/ArticleResume"
+                  - type: object
+                    properties:
+                      pretesMasques:
+                        type: integer
+        "401":
+          $ref: "#/components/responses/E401"
+        "404":
+          $ref: "#/components/responses/E404"
+  /stockages/{id}:
+    get:
+      tags:
+        - Logements
+      summary: "Voir un stockage"
+      description: "**Qui :** Membre."
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: "Réussi"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Stockage"
+        "401":
+          $ref: "#/components/responses/E401"
+        "404":
+          $ref: "#/components/responses/E404"
+    patch:
+      tags:
+        - Logements
+      summary: "Renommer un stockage ou changer son type"
+      description: "**Qui :** Membre adulte."
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                typeId:
+                  type: integer
+                nom:
+                  type:
+                    - string
+                    - "null"
+      responses:
+        "200":
+          description: "Réussi"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Stockage"
+        "401":
+          $ref: "#/components/responses/E401"
+        "403":
+          $ref: "#/components/responses/E403"
+        "404":
+          $ref: "#/components/responses/E404"
+        "422":
+          $ref: "#/components/responses/E422"
+    delete:
+      tags:
+        - Logements
+      summary: "Supprimer un stockage (ses articles restent dans la pièce)"
+      description: "**Qui :** Membre adulte."
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: "Réussi, sans contenu"
+        "401":
+          $ref: "#/components/responses/E401"
+        "403":
+          $ref: "#/components/responses/E403"
+        "404":
+          $ref: "#/components/responses/E404"
+  /stockages/{id}/articles:
+    get:
+      tags:
+        - Logements
+      summary: "Articles d'un stockage (prêtés masqués)"
+      description: "**Qui :** Membre."
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+        - name: categorie
+          in: query
+          required: false
+          description: "Filtre par catégorie"
+          schema:
+            type: integer
+        - name: page
+          in: query
+          required: false
+          description: "Numéro de page (20 éléments par page)"
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: "Réussi"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - allOf:
+                      - $ref: "#/components/schemas/Page"
+                      - type: object
+                        properties:
+                          elements:
+                            type: array
+                            items:
+                              $ref: "#/components/schemas/ArticleResume"
+                  - type: object
+                    properties:
+                      pretesMasques:
+                        type: integer
+        "401":
+          $ref: "#/components/responses/E401"
+        "404":
+          $ref: "#/components/responses/E404"
+  /types-pieces:
+    get:
+      tags:
+        - Logements
+      summary: "Liste fixe des types de pièces"
+      description: "**Qui :** Connecté."
+      responses:
+        "200":
+          description: "Réussi"
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Type"
+        "401":
+          $ref: "#/components/responses/E401"
+  /types-stockages:
+    get:
+      tags:
+        - Logements
+      summary: "Liste fixe des types de stockages"
+      description: "**Qui :** Connecté."
+      responses:
+        "200":
+          description: "Réussi"
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Type"
+        "401":
+          $ref: "#/components/responses/E401"
+  /scans:
+    post:
+      tags:
+        - Articles
+      summary: "Lancer un scan photo : numéro de tâche tout de suite, analyse en arrière-plan"
+      description: "**Qui :** Membre (mineur rattaché compris)."
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                photo:
+                  type: string
+                  format: binary
+              required:
+                - photo
+      responses:
+        "202":
+          description: "Accepté, traitement en arrière-plan"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TacheScan"
+        "401":
+          $ref: "#/components/responses/E401"
+        "403":
+          $ref: "#/components/responses/E403"
+        "422":
+          $ref: "#/components/responses/E422"
+  /scans/{id}:
+    get:
+      tags:
+        - Articles
+      summary: "Suivre un scan"
+      description: "**Qui :** Celui qui l'a lancé."
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: "Réussi"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TacheScan"
+        "401":
+          $ref: "#/components/responses/E401"
+        "404":
+          $ref: "#/components/responses/E404"
+    delete:
+      tags:
+        - Articles
+      summary: "Abandonner un scan (l'image temporaire est supprimée)"
+      description: "**Qui :** Celui qui l'a lancé."
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "204":
+          description: "Réussi, sans contenu"
+        "401":
+          $ref: "#/components/responses/E401"
+        "404":
+          $ref: "#/components/responses/E404"
+  /codes-barres/{code}:
+    get:
+      tags:
+        - Articles
+      summary: "Chercher un livre ou un vinyle par code-barres"
+      description: "**Qui :** Connecté."
+      parameters:
+        - name: code
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: "Réussi"
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  type:
+                    type: string
+                    enum:
+                      - LIVRE
+                      - VINYLE
+                  source:
+                    type: string
+                  code:
+                    type: string
+                  titre:
+                    type: string
+                  categorie:
+                    oneOf:
+                      - $ref: "#/components/schemas/Categorie"
+                      - type: "null"
+                  couverture:
+                    type:
+                      - string
+                      - "null"
+                  details:
+                    $ref: "#/components/schemas/Details"
+        "401":
+          $ref: "#/components/responses/E401"
+        "404":
+          $ref: "#/components/responses/E404"
+        "422":
+          $ref: "#/components/responses/E422"
+        "503":
+          $ref: "#/components/responses/E503"
+  /categories:
+    get:
+      tags:
+        - Articles
+      summary: "Liste fixe des catégories, avec la famille et les détails demandés"
+      description: "**Qui :** Tout le monde."
+      security:
+        - {}
+        - session: []
+      responses:
+        "200":
+          description: "Réussi"
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Categorie"
+  /articles:
+    post:
+      tags:
+        - Articles
+      summary: "Valider un article (je deviens son propriétaire)"
+      description: "**Qui :** Membre."
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ArticleSaisie"
+      responses:
+        "201":
+          description: "Créé"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Article"
+        "401":
+          $ref: "#/components/responses/E401"
+        "404":
+          $ref: "#/components/responses/E404"
+        "422":
+          $ref: "#/components/responses/E422"
+  /articles/{id}:
+    get:
+      tags:
+        - Articles
+      summary: "Voir un article"
+      description: "**Qui :** Selon les règles de visibilité."
+      security:
+        - {}
+        - session: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: "Réussi"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Article"
+        "401":
+          $ref: "#/components/responses/E401"
+        "404":
+          $ref: "#/components/responses/E404"
+    patch:
+      tags:
+        - Articles
+      summary: "Modifier un article (champs modifiables seulement)"
+      description: "**Qui :** Son propriétaire."
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                categorieId:
+                  type: integer
+                titre:
+                  type: string
+                details:
+                  $ref: "#/components/schemas/Details"
+                note:
+                  type:
+                    - string
+                    - "null"
+                estPrive:
+                  type: boolean
+      responses:
+        "200":
+          description: "Réussi"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Article"
+        "401":
+          $ref: "#/components/responses/E401"
+        "403":
+          $ref: "#/components/responses/E403"
+        "404":
+          $ref: "#/components/responses/E404"
+        "422":
+          $ref: "#/components/responses/E422"
+    delete:
+      tags:
+        - Articles
+      summary: "Supprimer un article"
+      description: "**Qui :** Son propriétaire, ou un adulte du logement pour l'article d'un mineur."
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: "Réussi, sans contenu"
+        "401":
+          $ref: "#/components/responses/E401"
+        "403":
+          $ref: "#/components/responses/E403"
+        "404":
+          $ref: "#/components/responses/E404"
+        "422":
+          $ref: "#/components/responses/E422"
+  /articles/{id}/emplacement:
+    put:
+      tags:
+        - Articles
+      summary: "Déplacer un article"
+      description: "**Qui :** Son propriétaire."
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                pieceId:
+                  type: integer
+                stockageId:
+                  type:
+                    - integer
+                    - "null"
+              required:
+                - pieceId
+      responses:
+        "200":
+          description: "Réussi"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Article"
+        "401":
+          $ref: "#/components/responses/E401"
+        "403":
+          $ref: "#/components/responses/E403"
+        "404":
+          $ref: "#/components/responses/E404"
+        "422":
+          $ref: "#/components/responses/E422"
+  /articles/{id}/photos:
+    post:
+      tags:
+        - Articles
+      summary: "Ajouter une photo (6 au maximum)"
+      description: "**Qui :** Son propriétaire."
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                photo:
+                  type: string
+                  format: binary
+              required:
+                - photo
+      responses:
+        "201":
+          description: "Créé"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Article"
+        "401":
+          $ref: "#/components/responses/E401"
+        "403":
+          $ref: "#/components/responses/E403"
+        "404":
+          $ref: "#/components/responses/E404"
+        "422":
+          $ref: "#/components/responses/E422"
+  /articles/{id}/photos/{photoId}:
+    delete:
+      tags:
+        - Articles
+      summary: "Retirer une photo"
+      description: "**Qui :** Son propriétaire."
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+        - name: photoId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: "Réussi, sans contenu"
+        "401":
+          $ref: "#/components/responses/E401"
+        "403":
+          $ref: "#/components/responses/E403"
+        "404":
+          $ref: "#/components/responses/E404"
+  /articles/{id}/annonce:
+    post:
+      tags:
+        - "Marché"
+      summary: "Mettre en vente"
+      description: "**Qui :** Propriétaire adulte."
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                prix:
+                  type: number
+                etat:
+                  $ref: "#/components/schemas/EtatArticle"
+              required:
+                - prix
+                - etat
+      responses:
+        "201":
+          description: "Créé"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AnnonceDetail"
+        "401":
+          $ref: "#/components/responses/E401"
+        "403":
+          $ref: "#/components/responses/E403"
+        "404":
+          $ref: "#/components/responses/E404"
+        "422":
+          $ref: "#/components/responses/E422"
+  /annonces:
+    get:
+      tags:
+        - "Marché"
+      summary: "Voir le marché"
+      description: "**Qui :** Tout le monde."
+      security:
+        - {}
+        - session: []
+      parameters:
+        - name: categorie
+          in: query
+          required: false
+          description: "Filtre par catégorie"
+          schema:
+            type: integer
+        - name: q
+          in: query
+          required: false
+          description: "Texte recherché"
+          schema:
+            type: string
+        - name: page
+          in: query
+          required: false
+          description: "Numéro de page (20 éléments par page)"
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: "Réussi"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/Page"
+                  - type: object
+                    properties:
+                      elements:
+                        type: array
+                        items:
+                          $ref: "#/components/schemas/Annonce"
+  /annonces/{id}:
+    get:
+      tags:
+        - "Marché"
+      summary: "Voir une annonce (jamais la pièce ni le stockage)"
+      description: "**Qui :** Tout le monde."
+      security:
+        - {}
+        - session: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: "Réussi"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AnnonceDetail"
+        "404":
+          $ref: "#/components/responses/E404"
+    patch:
+      tags:
+        - "Marché"
+      summary: "Modifier le prix ou l'état"
+      description: "**Qui :** Vendeur."
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                prix:
+                  type: number
+                etat:
+                  $ref: "#/components/schemas/EtatArticle"
+      responses:
+        "200":
+          description: "Réussi"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AnnonceDetail"
+        "401":
+          $ref: "#/components/responses/E401"
+        "403":
+          $ref: "#/components/responses/E403"
+        "404":
+          $ref: "#/components/responses/E404"
+        "422":
+          $ref: "#/components/responses/E422"
+    delete:
+      tags:
+        - "Marché"
+      summary: "Retirer de la vente (l'article retrouve son emplacement)"
+      description: "**Qui :** Vendeur, ou administrateur."
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: "Réussi, sans contenu"
+        "401":
+          $ref: "#/components/responses/E401"
+        "403":
+          $ref: "#/components/responses/E403"
+        "404":
+          $ref: "#/components/responses/E404"
+        "422":
+          $ref: "#/components/responses/E422"
+  /annonces/{id}/reservation:
+    post:
+      tags:
+        - "Marché"
+      summary: "Réserver"
+      description: "**Qui :** Adulte connecté, pas le vendeur."
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: "Réussi"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AnnonceDetail"
+        "401":
+          $ref: "#/components/responses/E401"
+        "403":
+          $ref: "#/components/responses/E403"
+        "404":
+          $ref: "#/components/responses/E404"
+        "422":
+          $ref: "#/components/responses/E422"
+    delete:
+      tags:
+        - "Marché"
+      summary: "Annuler une réservation"
+      description: "**Qui :** Acheteur ou vendeur."
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: "Réussi"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AnnonceDetail"
+        "401":
+          $ref: "#/components/responses/E401"
+        "403":
+          $ref: "#/components/responses/E403"
+        "404":
+          $ref: "#/components/responses/E404"
+        "422":
+          $ref: "#/components/responses/E422"
+  /annonces/{id}/vente:
+    post:
+      tags:
+        - "Marché"
+      summary: "Marquer comme vendu"
+      description: "**Qui :** Vendeur."
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: "Réussi"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AnnonceDetail"
+        "401":
+          $ref: "#/components/responses/E401"
+        "403":
+          $ref: "#/components/responses/E403"
+        "404":
+          $ref: "#/components/responses/E404"
+        "422":
+          $ref: "#/components/responses/E422"
+  /moi/ventes:
+    get:
+      tags:
+        - "Marché"
+      summary: "Mes ventes (onglet annonces ou historique)"
+      description: "**Qui :** Connecté."
+      parameters:
+        - name: onglet
+          in: query
+          required: false
+          description: "Onglet : historique (ventes, prêts), publies (looks)"
+          schema:
+            type: string
+        - name: page
+          in: query
+          required: false
+          description: "Numéro de page (20 éléments par page)"
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: "Réussi"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/Page"
+                  - type: object
+                    properties:
+                      elements:
+                        type: array
+                        items:
+                          $ref: "#/components/schemas/Annonce"
+        "401":
+          $ref: "#/components/responses/E401"
+  /moi/achats:
+    get:
+      tags:
+        - "Marché"
+      summary: "Mes réservations et mes achats"
+      description: "**Qui :** Connecté."
+      parameters:
+        - name: page
+          in: query
+          required: false
+          description: "Numéro de page (20 éléments par page)"
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: "Réussi"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/Page"
+                  - type: object
+                    properties:
+                      elements:
+                        type: array
+                        items:
+                          $ref: "#/components/schemas/Annonce"
+        "401":
+          $ref: "#/components/responses/E401"
+  /annonces/{id}/conversations:
+    post:
+      tags:
+        - "Marché"
+      summary: "Contacter le vendeur (premier message)"
+      description: "**Qui :** Connecté, pas le vendeur."
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                contenu:
+                  type: string
+              required:
+                - contenu
+      responses:
+        "201":
+          description: "Créé"
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  conversation:
+                    $ref: "#/components/schemas/Conversation"
+        "401":
+          $ref: "#/components/responses/E401"
+        "403":
+          $ref: "#/components/responses/E403"
+        "404":
+          $ref: "#/components/responses/E404"
+        "422":
+          $ref: "#/components/responses/E422"
+  /conversations:
+    get:
+      tags:
+        - "Marché"
+      summary: "Mes conversations"
+      description: "**Qui :** Acheteur ou vendeur."
+      parameters:
+        - name: page
+          in: query
+          required: false
+          description: "Numéro de page (20 éléments par page)"
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: "Réussi"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/Page"
+                  - type: object
+                    properties:
+                      elements:
+                        type: array
+                        items:
+                          $ref: "#/components/schemas/Conversation"
+        "401":
+          $ref: "#/components/responses/E401"
+  /conversations/{id}:
+    get:
+      tags:
+        - "Marché"
+      summary: "Une conversation et ses messages (passent en « lus »)"
+      description: "**Qui :** Acheteur ou vendeur."
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: "Réussi"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Conversation"
+        "401":
+          $ref: "#/components/responses/E401"
+        "404":
+          $ref: "#/components/responses/E404"
+  /conversations/{id}/messages:
+    post:
+      tags:
+        - "Marché"
+      summary: "Écrire un message"
+      description: "**Qui :** Acheteur ou vendeur."
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                contenu:
+                  type: string
+                  maxLength: 2000
+              required:
+                - contenu
+      responses:
+        "201":
+          description: "Créé"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Message"
+        "401":
+          $ref: "#/components/responses/E401"
+        "404":
+          $ref: "#/components/responses/E404"
+        "422":
+          $ref: "#/components/responses/E422"
+  /articles/{id}/pret:
+    post:
+      tags:
+        - "Prêts"
+      summary: "Prêter un article (à un membre ou à un nom saisi)"
+      description: "**Qui :** Son propriétaire."
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                emprunteurPseudo:
+                  type: string
+                emprunteurNom:
+                  type: string
+                note:
+                  type:
+                    - string
+                    - "null"
+                dateRetourPrevue:
+                  type:
+                    - string
+                    - "null"
+                  format: date
+      responses:
+        "201":
+          description: "Créé"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/Pret"
+                  - type: object
+                    properties:
+                      article:
+                        $ref: "#/components/schemas/ArticleResume"
+        "401":
+          $ref: "#/components/responses/E401"
+        "403":
+          $ref: "#/components/responses/E403"
+        "404":
+          $ref: "#/components/responses/E404"
+        "422":
+          $ref: "#/components/responses/E422"
+  /prets:
+    get:
+      tags:
+        - "Prêts"
+      summary: "Mes prêts (en cours ou historique)"
+      description: "**Qui :** Le prêteur."
+      parameters:
+        - name: onglet
+          in: query
+          required: false
+          description: "Onglet : historique (ventes, prêts), publies (looks)"
+          schema:
+            type: string
+        - name: page
+          in: query
+          required: false
+          description: "Numéro de page (20 éléments par page)"
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: "Réussi"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - allOf:
+                      - $ref: "#/components/schemas/Page"
+                      - type: object
+                        properties:
+                          elements:
+                            type: array
+                            items:
+                              $ref: "#/components/schemas/Pret"
+                  - type: object
+                    properties:
+                      enRetard:
+                        type: integer
+        "401":
+          $ref: "#/components/responses/E401"
+  /prets/{id}/retour:
+    post:
+      tags:
+        - "Prêts"
+      summary: "Marquer comme rendu"
+      description: "**Qui :** Le prêteur."
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: "Réussi"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Pret"
+        "401":
+          $ref: "#/components/responses/E401"
+        "404":
+          $ref: "#/components/responses/E404"
+        "422":
+          $ref: "#/components/responses/E422"
+  /prets/{id}:
+    delete:
+      tags:
+        - "Prêts"
+      summary: "Supprimer une ligne d'historique (prêt rendu)"
+      description: "**Qui :** Le prêteur."
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: "Réussi, sans contenu"
+        "401":
+          $ref: "#/components/responses/E401"
+        "404":
+          $ref: "#/components/responses/E404"
+        "422":
+          $ref: "#/components/responses/E422"
+  /meteo:
+    get:
+      tags:
+        - Looks
+      summary: "Météo du jour à une ville ou à une position (la ville est mémorisée)"
+      description: "**Qui :** Connecté."
+      parameters:
+        - name: ville
+          in: query
+          required: false
+          description: "Ville saisie"
+          schema:
+            type: string
+        - name: latitude
+          in: query
+          required: false
+          description: "Position du navigateur"
+          schema:
+            type: number
+        - name: longitude
+          in: query
+          required: false
+          description: "Position du navigateur"
+          schema:
+            type: number
+      responses:
+        "200":
+          description: "Réussi"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Meteo"
+        "401":
+          $ref: "#/components/responses/E401"
+        "404":
+          $ref: "#/components/responses/E404"
+        "503":
+          $ref: "#/components/responses/E503"
+  /looks/proposition:
+    get:
+      tags:
+        - Looks
+      summary: "Générer un look avec mes articles et la météo"
+      description: "**Qui :** Membre d'un logement."
+      parameters:
+        - name: ville
+          in: query
+          required: false
+          description: "Ville saisie"
+          schema:
+            type: string
+        - name: latitude
+          in: query
+          required: false
+          description: "Position du navigateur"
+          schema:
+            type: number
+        - name: longitude
+          in: query
+          required: false
+          description: "Position du navigateur"
+          schema:
+            type: number
+      responses:
+        "200":
+          description: "Réussi"
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ville:
+                    type:
+                      - string
+                      - "null"
+                  meteo:
+                    oneOf:
+                      - $ref: "#/components/schemas/Meteo"
+                      - type: "null"
+                  meteoIndisponible:
+                    type: boolean
+                  articles:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/ArticleResume"
+        "401":
+          $ref: "#/components/responses/E401"
+        "404":
+          $ref: "#/components/responses/E404"
+        "422":
+          $ref: "#/components/responses/E422"
+  /looks:
+    post:
+      tags:
+        - Looks
+      summary: "Sauvegarder un look en brouillon"
+      description: "**Qui :** Connecté."
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                titre:
+                  type: string
+                articleIds:
+                  type: array
+                  items:
+                    type: integer
+              required:
+                - articleIds
+      responses:
+        "201":
+          description: "Créé"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Look"
+        "401":
+          $ref: "#/components/responses/E401"
+        "422":
+          $ref: "#/components/responses/E422"
+  /moi/looks:
+    get:
+      tags:
+        - Looks
+      summary: "Mes looks (brouillons ou publiés)"
+      description: "**Qui :** Connecté."
+      parameters:
+        - name: onglet
+          in: query
+          required: false
+          description: "Onglet : historique (ventes, prêts), publies (looks)"
+          schema:
+            type: string
+        - name: page
+          in: query
+          required: false
+          description: "Numéro de page (20 éléments par page)"
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: "Réussi"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/Page"
+                  - type: object
+                    properties:
+                      elements:
+                        type: array
+                        items:
+                          $ref: "#/components/schemas/Look"
+        "401":
+          $ref: "#/components/responses/E401"
+  /looks/{id}:
+    get:
+      tags:
+        - Looks
+      summary: "Voir un look"
+      description: "**Qui :** Publié : selon le profil ; brouillon : son auteur."
+      security:
+        - {}
+        - session: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: "Réussi"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Look"
+        "401":
+          $ref: "#/components/responses/E401"
+        "404":
+          $ref: "#/components/responses/E404"
+    patch:
+      tags:
+        - Looks
+      summary: "Publier, dépublier ou renommer"
+      description: "**Qui :** Propriétaire."
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                titre:
+                  type: string
+                statut:
+                  $ref: "#/components/schemas/StatutLook"
+      responses:
+        "200":
+          description: "Réussi"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Look"
+        "401":
+          $ref: "#/components/responses/E401"
+        "403":
+          $ref: "#/components/responses/E403"
+        "404":
+          $ref: "#/components/responses/E404"
+        "422":
+          $ref: "#/components/responses/E422"
+    delete:
+      tags:
+        - Looks
+      summary: "Supprimer un look"
+      description: "**Qui :** Propriétaire, ou administrateur."
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: "Réussi, sans contenu"
+        "401":
+          $ref: "#/components/responses/E401"
+        "403":
+          $ref: "#/components/responses/E403"
+        "404":
+          $ref: "#/components/responses/E404"
+  /looks/{id}/like:
+    put:
+      tags:
+        - Looks
+      summary: Aimer
+      description: "**Qui :** Connecté qui voit le look."
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: "Réussi"
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  nbLikes:
+                    type: integer
+                  aime:
+                    type: boolean
+        "401":
+          $ref: "#/components/responses/E401"
+        "404":
+          $ref: "#/components/responses/E404"
+        "422":
+          $ref: "#/components/responses/E422"
+    delete:
+      tags:
+        - Looks
+      summary: "Ne plus aimer"
+      description: "**Qui :** Connecté qui voit le look."
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: "Réussi"
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  nbLikes:
+                    type: integer
+                  aime:
+                    type: boolean
+        "401":
+          $ref: "#/components/responses/E401"
+        "404":
+          $ref: "#/components/responses/E404"
+  /profils:
+    get:
+      tags:
+        - Social
+      summary: "Chercher des profils par nom d'utilisateur"
+      description: "**Qui :** Tout le monde."
+      security:
+        - {}
+        - session: []
+      parameters:
+        - name: q
+          in: query
+          required: false
+          description: "Texte recherché"
+          schema:
+            type: string
+        - name: page
+          in: query
+          required: false
+          description: "Numéro de page (20 éléments par page)"
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: "Réussi"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/Page"
+                  - type: object
+                    properties:
+                      elements:
+                        type: array
+                        items:
+                          allOf:
+                            - $ref: "#/components/schemas/Membre"
+                            - type: object
+                              properties:
+                                relation:
+                                  $ref: "#/components/schemas/Relation"
+  /profils/{pseudo}:
+    get:
+      tags:
+        - Social
+      summary: "Voir un profil"
+      description: "**Qui :** Tout le monde."
+      security:
+        - {}
+        - session: []
+      parameters:
+        - name: pseudo
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: "Réussi"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Profil"
+        "404":
+          $ref: "#/components/responses/E404"
+  /profils/{pseudo}/en-vente:
+    get:
+      tags:
+        - Social
+      summary: "Rubrique « En vente »"
+      description: "**Qui :** Selon le profil."
+      security:
+        - {}
+        - session: []
+      parameters:
+        - name: pseudo
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: categorie
+          in: query
+          required: false
+          description: "Filtre par catégorie"
+          schema:
+            type: integer
+        - name: page
+          in: query
+          required: false
+          description: "Numéro de page (20 éléments par page)"
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: "Réussi"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/Page"
+                  - type: object
+                    properties:
+                      elements:
+                        type: array
+                        items:
+                          $ref: "#/components/schemas/Annonce"
+        "401":
+          $ref: "#/components/responses/E401"
+        "404":
+          $ref: "#/components/responses/E404"
+  /profils/{pseudo}/collection:
+    get:
+      tags:
+        - Social
+      summary: "Rubrique « Collection » (articles rangés et non privés)"
+      description: "**Qui :** Selon le profil."
+      security:
+        - {}
+        - session: []
+      parameters:
+        - name: pseudo
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: categorie
+          in: query
+          required: false
+          description: "Filtre par catégorie"
+          schema:
+            type: integer
+        - name: page
+          in: query
+          required: false
+          description: "Numéro de page (20 éléments par page)"
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: "Réussi"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/Page"
+                  - type: object
+                    properties:
+                      elements:
+                        type: array
+                        items:
+                          $ref: "#/components/schemas/ArticleResume"
+        "401":
+          $ref: "#/components/responses/E401"
+        "404":
+          $ref: "#/components/responses/E404"
+  /profils/{pseudo}/looks:
+    get:
+      tags:
+        - Social
+      summary: "Rubrique « Looks » (publiés)"
+      description: "**Qui :** Selon le profil."
+      security:
+        - {}
+        - session: []
+      parameters:
+        - name: pseudo
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: page
+          in: query
+          required: false
+          description: "Numéro de page (20 éléments par page)"
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: "Réussi"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/Page"
+                  - type: object
+                    properties:
+                      elements:
+                        type: array
+                        items:
+                          $ref: "#/components/schemas/Look"
+        "401":
+          $ref: "#/components/responses/E401"
+        "404":
+          $ref: "#/components/responses/E404"
+  /profils/{pseudo}/abonnement:
+    post:
+      tags:
+        - Social
+      summary: "S'abonner (en attente si le compte est privé)"
+      description: "**Qui :** Connecté."
+      parameters:
+        - name: pseudo
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "201":
+          description: "Créé"
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  relation:
+                    $ref: "#/components/schemas/Relation"
+                  statut:
+                    type: string
+        "401":
+          $ref: "#/components/responses/E401"
+        "404":
+          $ref: "#/components/responses/E404"
+        "422":
+          $ref: "#/components/responses/E422"
+    delete:
+      tags:
+        - Social
+      summary: "Se désabonner"
+      description: "**Qui :** Abonné."
+      parameters:
+        - name: pseudo
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "204":
+          description: "Réussi, sans contenu"
+        "401":
+          $ref: "#/components/responses/E401"
+        "404":
+          $ref: "#/components/responses/E404"
+  /moi/abonnes:
+    get:
+      tags:
+        - Social
+      summary: "Mes abonnés (amis d'abord)"
+      description: "**Qui :** Connecté."
+      parameters:
+        - name: page
+          in: query
+          required: false
+          description: "Numéro de page (20 éléments par page)"
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: "Réussi"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - allOf:
+                      - $ref: "#/components/schemas/Page"
+                      - type: object
+                        properties:
+                          elements:
+                            type: array
+                            items:
+                              allOf:
+                                - $ref: "#/components/schemas/Membre"
+                                - type: object
+                                  properties:
+                                    estAmi:
+                                      type: boolean
+                  - type: object
+                    properties:
+                      nbDemandes:
+                        type: integer
+        "401":
+          $ref: "#/components/responses/E401"
+  /moi/demandes:
+    get:
+      tags:
+        - Social
+      summary: "Demandes d'abonnement en attente"
+      description: "**Qui :** Connecté."
+      parameters:
+        - name: page
+          in: query
+          required: false
+          description: "Numéro de page (20 éléments par page)"
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: "Réussi"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/Page"
+                  - type: object
+                    properties:
+                      elements:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            id:
+                              type: integer
+                            membre:
+                              $ref: "#/components/schemas/Membre"
+                            createdAt:
+                              type: string
+                              format: date-time
+        "401":
+          $ref: "#/components/responses/E401"
+  /moi/demandes/{id}/acceptation:
+    post:
+      tags:
+        - Social
+      summary: "Accepter une demande d'abonnement"
+      description: "**Qui :** Propriétaire du profil."
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: "Réussi"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Membre"
+        "401":
+          $ref: "#/components/responses/E401"
+        "404":
+          $ref: "#/components/responses/E404"
+  /moi/demandes/{id}:
+    delete:
+      tags:
+        - Social
+      summary: "Refuser une demande d'abonnement"
+      description: "**Qui :** Propriétaire du profil."
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: "Réussi, sans contenu"
+        "401":
+          $ref: "#/components/responses/E401"
+        "404":
+          $ref: "#/components/responses/E404"
+  /moi/abonnes/{pseudo}/ami:
+    put:
+      tags:
+        - Social
+      summary: "Promouvoir un abonné en ami"
+      description: "**Qui :** Propriétaire du profil."
+      parameters:
+        - name: pseudo
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: "Réussi"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Membre"
+        "401":
+          $ref: "#/components/responses/E401"
+        "404":
+          $ref: "#/components/responses/E404"
+    delete:
+      tags:
+        - Social
+      summary: "Retirer le statut d'ami"
+      description: "**Qui :** Propriétaire du profil."
+      parameters:
+        - name: pseudo
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: "Réussi"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Membre"
+        "401":
+          $ref: "#/components/responses/E401"
+        "404":
+          $ref: "#/components/responses/E404"
+  /moi/abonnes/{pseudo}:
+    delete:
+      tags:
+        - Social
+      summary: "Supprimer un abonné"
+      description: "**Qui :** Propriétaire du profil."
+      parameters:
+        - name: pseudo
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "204":
+          description: "Réussi, sans contenu"
+        "401":
+          $ref: "#/components/responses/E401"
+        "404":
+          $ref: "#/components/responses/E404"
+  /fil:
+    get:
+      tags:
+        - Social
+      summary: "Mon fil : looks publiés ou nouveaux articles des comptes suivis"
+      description: "**Qui :** Connecté."
+      parameters:
+        - name: rubrique
+          in: query
+          required: false
+          description: "looks (défaut) ou articles"
+          schema:
+            type: string
+        - name: page
+          in: query
+          required: false
+          description: "Numéro de page (20 éléments par page)"
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: "Réussi"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/Page"
+                  - type: object
+                    properties:
+                      suitQuelquUn:
+                        type: boolean
+        "401":
+          $ref: "#/components/responses/E401"
+  /looks/{id}/commentaires:
+    get:
+      tags:
+        - Social
+      summary: "Commentaires d'un look"
+      description: "**Qui :** Qui voit le look."
+      security:
+        - {}
+        - session: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+        - name: page
+          in: query
+          required: false
+          description: "Numéro de page (20 éléments par page)"
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: "Réussi"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - allOf:
+                      - $ref: "#/components/schemas/Page"
+                      - type: object
+                        properties:
+                          elements:
+                            type: array
+                            items:
+                              $ref: "#/components/schemas/Commentaire"
+                  - type: object
+                    properties:
+                      peutCommenter:
+                        type: boolean
+        "401":
+          $ref: "#/components/responses/E401"
+        "404":
+          $ref: "#/components/responses/E404"
+    post:
+      tags:
+        - Social
+      summary: "Commenter un look publié"
+      description: "**Qui :** Ami de l'auteur."
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                contenu:
+                  type: string
+                  maxLength: 1000
+              required:
+                - contenu
+      responses:
+        "201":
+          description: "Créé"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Commentaire"
+        "401":
+          $ref: "#/components/responses/E401"
+        "403":
+          $ref: "#/components/responses/E403"
+        "404":
+          $ref: "#/components/responses/E404"
+        "422":
+          $ref: "#/components/responses/E422"
+  /articles/{id}/commentaires:
+    get:
+      tags:
+        - Social
+      summary: "Commentaires d'un article"
+      description: "**Qui :** Qui voit l'article."
+      security:
+        - {}
+        - session: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+        - name: page
+          in: query
+          required: false
+          description: "Numéro de page (20 éléments par page)"
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: "Réussi"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - allOf:
+                      - $ref: "#/components/schemas/Page"
+                      - type: object
+                        properties:
+                          elements:
+                            type: array
+                            items:
+                              $ref: "#/components/schemas/Commentaire"
+                  - type: object
+                    properties:
+                      peutCommenter:
+                        type: boolean
+        "401":
+          $ref: "#/components/responses/E401"
+        "404":
+          $ref: "#/components/responses/E404"
+    post:
+      tags:
+        - Social
+      summary: "Commenter un article de la Collection"
+      description: "**Qui :** Ami du propriétaire, ou membre du logement."
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                contenu:
+                  type: string
+                  maxLength: 1000
+              required:
+                - contenu
+      responses:
+        "201":
+          description: "Créé"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Commentaire"
+        "401":
+          $ref: "#/components/responses/E401"
+        "403":
+          $ref: "#/components/responses/E403"
+        "404":
+          $ref: "#/components/responses/E404"
+        "422":
+          $ref: "#/components/responses/E422"
+  /commentaires/{id}:
+    delete:
+      tags:
+        - Social
+      summary: "Supprimer un commentaire"
+      description: "**Qui :** Auteur, propriétaire de la cible, ou administrateur."
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: "Réussi, sans contenu"
+        "401":
+          $ref: "#/components/responses/E401"
+        "403":
+          $ref: "#/components/responses/E403"
+        "404":
+          $ref: "#/components/responses/E404"
+  /notifications:
+    get:
+      tags:
+        - Social
+      summary: "Mes notifications"
+      description: "**Qui :** Connecté."
+      parameters:
+        - name: page
+          in: query
+          required: false
+          description: "Numéro de page (20 éléments par page)"
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: "Réussi"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - allOf:
+                      - $ref: "#/components/schemas/Page"
+                      - type: object
+                        properties:
+                          elements:
+                            type: array
+                            items:
+                              $ref: "#/components/schemas/Notification"
+                  - type: object
+                    properties:
+                      nonLues:
+                        type: integer
+        "401":
+          $ref: "#/components/responses/E401"
+  /notifications/lecture:
+    post:
+      tags:
+        - Social
+      summary: "Marquer toutes mes notifications comme lues"
+      description: "**Qui :** Connecté."
+      responses:
+        "204":
+          description: "Réussi, sans contenu"
+        "401":
+          $ref: "#/components/responses/E401"
+  /signalements:
+    post:
+      tags:
+        - Social
+      summary: "Signaler un profil, un look publié, une annonce ou un commentaire"
+      description: "**Qui :** Connecté."
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                cibleType:
+                  $ref: "#/components/schemas/TypeCible"
+                cibleId:
+                  type: integer
+                motif:
+                  $ref: "#/components/schemas/MotifSignalement"
+                precision:
+                  type:
+                    - string
+                    - "null"
+                  maxLength: 500
+              required:
+                - cibleType
+                - cibleId
+                - motif
+      responses:
+        "201":
+          description: "Créé"
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id:
+                    type: integer
+                  message:
+                    type: string
+        "401":
+          $ref: "#/components/responses/E401"
+        "404":
+          $ref: "#/components/responses/E404"
+        "422":
+          $ref: "#/components/responses/E422"
+  /admin/tableau-de-bord:
+    get:
+      tags:
+        - Administrateur
+      summary: "Tableau de bord global (progression sur 7 jours)"
+      description: "**Qui :** Administrateur."
+      responses:
+        "200":
+          description: "Réussi"
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  comptes:
+                    $ref: "#/components/schemas/Indicateur"
+                  articles:
+                    $ref: "#/components/schemas/Indicateur"
+                  ventes:
+                    $ref: "#/components/schemas/Indicateur"
+                  looks:
+                    $ref: "#/components/schemas/Indicateur"
+                  signalementsOuverts:
+                    type: integer
+        "401":
+          $ref: "#/components/responses/E401"
+        "403":
+          $ref: "#/components/responses/E403"
+  /admin/comptes:
+    get:
+      tags:
+        - Administrateur
+      summary: "Lister les comptes"
+      description: "**Qui :** Administrateur."
+      parameters:
+        - name: q
+          in: query
+          required: false
+          description: "Texte recherché"
+          schema:
+            type: string
+        - name: page
+          in: query
+          required: false
+          description: "Numéro de page (20 éléments par page)"
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: "Réussi"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/Page"
+                  - type: object
+                    properties:
+                      elements:
+                        type: array
+                        items:
+                          $ref: "#/components/schemas/Compte"
+        "401":
+          $ref: "#/components/responses/E401"
+        "403":
+          $ref: "#/components/responses/E403"
+  /admin/comptes/{id}:
+    get:
+      tags:
+        - Administrateur
+      summary: "Inspecter un compte (contenus, commentaires, annonces, signalements, sanctions)"
+      description: "**Qui :** Administrateur."
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: "Réussi"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Compte"
+        "401":
+          $ref: "#/components/responses/E401"
+        "403":
+          $ref: "#/components/responses/E403"
+        "404":
+          $ref: "#/components/responses/E404"
+    delete:
+      tags:
+        - Administrateur
+      summary: "Supprimer un compte"
+      description: "**Qui :** Administrateur."
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: "Réussi, sans contenu"
+        "401":
+          $ref: "#/components/responses/E401"
+        "403":
+          $ref: "#/components/responses/E403"
+        "404":
+          $ref: "#/components/responses/E404"
+        "422":
+          $ref: "#/components/responses/E422"
+  /admin/comptes/{id}/conversations:
+    get:
+      tags:
+        - Administrateur
+      summary: "Conversations du marché d'un compte (inscrit au journal)"
+      description: "**Qui :** Administrateur."
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+        - name: page
+          in: query
+          required: false
+          description: "Numéro de page (20 éléments par page)"
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: "Réussi"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/Page"
+                  - type: object
+                    properties:
+                      elements:
+                        type: array
+                        items:
+                          $ref: "#/components/schemas/Conversation"
+        "401":
+          $ref: "#/components/responses/E401"
+        "403":
+          $ref: "#/components/responses/E403"
+        "404":
+          $ref: "#/components/responses/E404"
+  /admin/conversations/{id}:
+    get:
+      tags:
+        - Administrateur
+      summary: "Lire une conversation (lecture seule, inscrite au journal)"
+      description: "**Qui :** Administrateur."
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: "Réussi"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Conversation"
+        "401":
+          $ref: "#/components/responses/E401"
+        "403":
+          $ref: "#/components/responses/E403"
+        "404":
+          $ref: "#/components/responses/E404"
+  /admin/comptes/{id}/avatar:
+    delete:
+      tags:
+        - Administrateur
+      summary: "Retirer la photo d'un compte"
+      description: "**Qui :** Administrateur."
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: "Réussi, sans contenu"
+        "401":
+          $ref: "#/components/responses/E401"
+        "403":
+          $ref: "#/components/responses/E403"
+        "404":
+          $ref: "#/components/responses/E404"
+  /admin/comptes/{id}/bio:
+    delete:
+      tags:
+        - Administrateur
+      summary: "Retirer la bio d'un compte"
+      description: "**Qui :** Administrateur."
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: "Réussi, sans contenu"
+        "401":
+          $ref: "#/components/responses/E401"
+        "403":
+          $ref: "#/components/responses/E403"
+        "404":
+          $ref: "#/components/responses/E404"
+  /admin/comptes/{id}/blocage:
+    post:
+      tags:
+        - Administrateur
+      summary: "Bloquer un compte (réversible)"
+      description: "**Qui :** Administrateur."
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: "Réussi"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Compte"
+        "401":
+          $ref: "#/components/responses/E401"
+        "403":
+          $ref: "#/components/responses/E403"
+        "404":
+          $ref: "#/components/responses/E404"
+        "422":
+          $ref: "#/components/responses/E422"
+    delete:
+      tags:
+        - Administrateur
+      summary: "Débloquer un compte"
+      description: "**Qui :** Administrateur."
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: "Réussi"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Compte"
+        "401":
+          $ref: "#/components/responses/E401"
+        "403":
+          $ref: "#/components/responses/E403"
+        "404":
+          $ref: "#/components/responses/E404"
+        "422":
+          $ref: "#/components/responses/E422"
+  /admin/comptes/{id}/bannissement:
+    post:
+      tags:
+        - Administrateur
+      summary: "Bannir un compte (définitif, e-mail interdit)"
+      description: "**Qui :** Administrateur."
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: "Réussi"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Compte"
+        "401":
+          $ref: "#/components/responses/E401"
+        "403":
+          $ref: "#/components/responses/E403"
+        "404":
+          $ref: "#/components/responses/E404"
+        "422":
+          $ref: "#/components/responses/E422"
+  /admin/categories:
+    get:
+      tags:
+        - Administrateur
+      summary: "Catégories avec leur nombre d'articles"
+      description: "**Qui :** Administrateur."
+      responses:
+        "200":
+          description: "Réussi"
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  allOf:
+                    - $ref: "#/components/schemas/Categorie"
+                    - type: object
+                      properties:
+                        nomFrancais:
+                          type: string
+                        nbArticles:
+                          type: integer
+        "401":
+          $ref: "#/components/responses/E401"
+        "403":
+          $ref: "#/components/responses/E403"
+    post:
+      tags:
+        - Administrateur
+      summary: "Ajouter une catégorie"
+      description: "**Qui :** Administrateur."
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                nom:
+                  type: string
+                famille:
+                  $ref: "#/components/schemas/FamilleCategorie"
+                zoneTenue:
+                  oneOf:
+                    - $ref: "#/components/schemas/ZoneTenue"
+                    - type: "null"
+                climat:
+                  $ref: "#/components/schemas/Climat"
+              required:
+                - nom
+                - famille
+      responses:
+        "201":
+          description: "Créé"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Categorie"
+        "401":
+          $ref: "#/components/responses/E401"
+        "403":
+          $ref: "#/components/responses/E403"
+        "422":
+          $ref: "#/components/responses/E422"
+  /admin/categories/{id}:
+    patch:
+      tags:
+        - Administrateur
+      summary: "Modifier une catégorie"
+      description: "**Qui :** Administrateur."
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                nom:
+                  type: string
+                famille:
+                  $ref: "#/components/schemas/FamilleCategorie"
+                zoneTenue:
+                  oneOf:
+                    - $ref: "#/components/schemas/ZoneTenue"
+                    - type: "null"
+                climat:
+                  $ref: "#/components/schemas/Climat"
+      responses:
+        "200":
+          description: "Réussi"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Categorie"
+        "401":
+          $ref: "#/components/responses/E401"
+        "403":
+          $ref: "#/components/responses/E403"
+        "404":
+          $ref: "#/components/responses/E404"
+        "422":
+          $ref: "#/components/responses/E422"
+    delete:
+      tags:
+        - Administrateur
+      summary: "Supprimer une catégorie (refusé si elle est utilisée)"
+      description: "**Qui :** Administrateur."
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: "Réussi, sans contenu"
+        "401":
+          $ref: "#/components/responses/E401"
+        "403":
+          $ref: "#/components/responses/E403"
+        "404":
+          $ref: "#/components/responses/E404"
+        "422":
+          $ref: "#/components/responses/E422"
+  /admin/types-pieces:
+    get:
+      tags:
+        - Administrateur
+      summary: "Types de pièces avec leur nombre de logements"
+      description: "**Qui :** Administrateur."
+      responses:
+        "200":
+          description: "Réussi"
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  allOf:
+                    - $ref: "#/components/schemas/Type"
+                    - type: object
+                      properties:
+                        nomFrancais:
+                          type: string
+                        nbLogements:
+                          type: integer
+        "401":
+          $ref: "#/components/responses/E401"
+        "403":
+          $ref: "#/components/responses/E403"
+    post:
+      tags:
+        - Administrateur
+      summary: "Ajouter un type de pièce"
+      description: "**Qui :** Administrateur."
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                nom:
+                  type: string
+              required:
+                - nom
+      responses:
+        "201":
+          description: "Créé"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Type"
+        "401":
+          $ref: "#/components/responses/E401"
+        "403":
+          $ref: "#/components/responses/E403"
+        "422":
+          $ref: "#/components/responses/E422"
+  /admin/types-pieces/{id}:
+    patch:
+      tags:
+        - Administrateur
+      summary: "Renommer un type de pièce"
+      description: "**Qui :** Administrateur."
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                nom:
+                  type: string
+              required:
+                - nom
+      responses:
+        "200":
+          description: "Réussi"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Type"
+        "401":
+          $ref: "#/components/responses/E401"
+        "403":
+          $ref: "#/components/responses/E403"
+        "404":
+          $ref: "#/components/responses/E404"
+        "422":
+          $ref: "#/components/responses/E422"
+    delete:
+      tags:
+        - Administrateur
+      summary: "Supprimer un type de pièce (refusé s'il est utilisé)"
+      description: "**Qui :** Administrateur."
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: "Réussi, sans contenu"
+        "401":
+          $ref: "#/components/responses/E401"
+        "403":
+          $ref: "#/components/responses/E403"
+        "404":
+          $ref: "#/components/responses/E404"
+        "422":
+          $ref: "#/components/responses/E422"
+  /admin/types-stockages:
+    get:
+      tags:
+        - Administrateur
+      summary: "Types de stockages avec leur nombre de stockages"
+      description: "**Qui :** Administrateur."
+      responses:
+        "200":
+          description: "Réussi"
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  allOf:
+                    - $ref: "#/components/schemas/Type"
+                    - type: object
+                      properties:
+                        nomFrancais:
+                          type: string
+                        nbStockages:
+                          type: integer
+        "401":
+          $ref: "#/components/responses/E401"
+        "403":
+          $ref: "#/components/responses/E403"
+    post:
+      tags:
+        - Administrateur
+      summary: "Ajouter un type de stockage"
+      description: "**Qui :** Administrateur."
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                nom:
+                  type: string
+              required:
+                - nom
+      responses:
+        "201":
+          description: "Créé"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Type"
+        "401":
+          $ref: "#/components/responses/E401"
+        "403":
+          $ref: "#/components/responses/E403"
+        "422":
+          $ref: "#/components/responses/E422"
+  /admin/types-stockages/{id}:
+    patch:
+      tags:
+        - Administrateur
+      summary: "Renommer un type de stockage"
+      description: "**Qui :** Administrateur."
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                nom:
+                  type: string
+              required:
+                - nom
+      responses:
+        "200":
+          description: "Réussi"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Type"
+        "401":
+          $ref: "#/components/responses/E401"
+        "403":
+          $ref: "#/components/responses/E403"
+        "404":
+          $ref: "#/components/responses/E404"
+        "422":
+          $ref: "#/components/responses/E422"
+    delete:
+      tags:
+        - Administrateur
+      summary: "Supprimer un type de stockage (refusé s'il est utilisé)"
+      description: "**Qui :** Administrateur."
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: "Réussi, sans contenu"
+        "401":
+          $ref: "#/components/responses/E401"
+        "403":
+          $ref: "#/components/responses/E403"
+        "404":
+          $ref: "#/components/responses/E404"
+        "422":
+          $ref: "#/components/responses/E422"
+  /admin/signalements:
+    get:
+      tags:
+        - Administrateur
+      summary: "Signalements regroupés par cible (ouverts ou traités)"
+      description: "**Qui :** Administrateur."
+      parameters:
+        - name: statut
+          in: query
+          required: false
+          description: "ouverts (défaut) ou traites"
+          schema:
+            type: string
+        - name: type
+          in: query
+          required: false
+          description: "PROFIL, LOOK, ANNONCE ou COMMENTAIRE"
+          schema:
+            type: string
+        - name: page
+          in: query
+          required: false
+          description: "Numéro de page (20 éléments par page)"
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: "Réussi"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/Page"
+                  - type: object
+                    properties:
+                      elements:
+                        type: array
+                        items:
+                          $ref: "#/components/schemas/GroupeSignalements"
+        "401":
+          $ref: "#/components/responses/E401"
+        "403":
+          $ref: "#/components/responses/E403"
+  /admin/signalements/{id}:
+    get:
+      tags:
+        - Administrateur
+      summary: "Voir un signalement et les décisions possibles"
+      description: "**Qui :** Administrateur."
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: "Réussi"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/GroupeSignalements"
+                  - type: object
+                    properties:
+                      decisionsPossibles:
+                        type: array
+                        items:
+                          $ref: "#/components/schemas/DecisionSignalement"
+        "401":
+          $ref: "#/components/responses/E401"
+        "403":
+          $ref: "#/components/responses/E403"
+        "404":
+          $ref: "#/components/responses/E404"
+  /admin/signalements/{id}/decision:
+    post:
+      tags:
+        - Administrateur
+      summary: "Décider (ferme tous les signalements ouverts sur la même cible)"
+      description: "**Qui :** Administrateur."
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                decision:
+                  $ref: "#/components/schemas/DecisionSignalement"
+              required:
+                - decision
+      responses:
+        "200":
+          description: "Réussi"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GroupeSignalements"
+        "401":
+          $ref: "#/components/responses/E401"
+        "403":
+          $ref: "#/components/responses/E403"
+        "404":
+          $ref: "#/components/responses/E404"
+        "422":
+          $ref: "#/components/responses/E422"
+  /admin/journal:
+    get:
+      tags:
+        - Administrateur
+      summary: "Journal des actions de l'administrateur"
+      description: "**Qui :** Administrateur."
+      parameters:
+        - name: domaine
+          in: query
+          required: false
+          description: "comptes, listes ou signalements"
+          schema:
+            type: string
+        - name: page
+          in: query
+          required: false
+          description: "Numéro de page (20 éléments par page)"
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: "Réussi"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/Page"
+                  - type: object
+                    properties:
+                      elements:
+                        type: array
+                        items:
+                          $ref: "#/components/schemas/LigneJournal"
+        "401":
+          $ref: "#/components/responses/E401"
+        "403":
+          $ref: "#/components/responses/E403"
+components:
+  securitySchemes:
+    session:
+      type: apiKey
+      in: cookie
+      name: PHPSESSID
+      description: "Cookie de session ouvert par POST /connexion"
+  responses:
+    E401:
+      description: "Non connecté"
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Erreur"
+    E403:
+      description: "Pas le droit d'agir sur cette ressource"
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Erreur"
+    E404:
+      description: "Introuvable, ou invisible pour cette personne"
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Erreur"
+    E422:
+      description: "Règle métier ou validation violée"
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErreurValidation"
+    E429:
+      description: "Trop de tentatives"
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Erreur"
+    E503:
+      description: "Service extérieur indisponible"
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Erreur"
+  schemas:
+    StatutArticle:
+      type: string
+      enum:
+        - RANGE
+        - PRETE
+        - EN_VENTE
+        - VENDU
+    FamilleCategorie:
+      type: string
+      enum:
+        - VETEMENT
+        - ACCESSOIRE
+        - LIVRE
+        - VINYLE
+        - AUTRE
+    ZoneTenue:
+      type: string
+      enum:
+        - HAUT
+        - BAS
+        - UNE_PIECE
+        - COUCHE_EXTERIEURE
+        - CHAUSSURES
+        - ACCESSOIRE
+    Climat:
+      type: string
+      enum:
+        - TOUS
+        - CHAUD
+        - FROID
+        - PLUIE
+    EtatArticle:
+      type: string
+      enum:
+        - NEUF
+        - TRES_BON_ETAT
+        - BON_ETAT
+        - USE
+    StatutAnnonce:
+      type: string
+      enum:
+        - EN_VENTE
+        - RESERVEE
+        - VENDUE
+        - RETIREE
+    StatutLook:
+      type: string
+      enum:
+        - BROUILLON
+        - PUBLIE
+    Relation:
+      type: string
+      enum:
+        - MOI
+        - AMI
+        - ABONNE
+        - EN_ATTENTE
+        - AUCUN
+    TypeCible:
+      type: string
+      enum:
+        - PROFIL
+        - LOOK
+        - ANNONCE
+        - COMMENTAIRE
+    MotifSignalement:
+      type: string
+      enum:
+        - CONTENU_INAPPROPRIE
+        - HARCELEMENT
+        - ARNAQUE
+        - SPAM
+        - AUTRE
+    DecisionSignalement:
+      type: string
+      enum:
+        - CLASSE_SANS_SUITE
+        - CONTENU_SUPPRIME
+        - CONTENU_SUPPRIME_AUTEUR_BLOQUE
+        - CONTENU_SUPPRIME_AUTEUR_BANNI
+        - COMPTE_BLOQUE
+        - COMPTE_BANNI
+        - COMPTE_SUPPRIME
+    StatutCompte:
+      type: string
+      enum:
+        - ACTIF
+        - BLOQUE
+        - BANNI
+    TypeNotification:
+      type: string
+      enum:
+        - DEMANDE_ABONNEMENT
+        - ABONNEMENT_ACCEPTE
+        - INVITATION_LOGEMENT
+        - DEMANDE_LOGEMENT
+        - RATTACHEMENT_DEMANDE
+        - RATTACHEMENT_ACCEPTE
+        - RATTACHEMENT_REFUSE
+        - PRET_RECU
+        - RESERVATION
+        - RESERVATION_ANNULEE
+        - VENTE_CONCLUE
+        - NOUVEAU_MESSAGE
+        - LOOK_BROUILLON
+        - CONTENU_SUPPRIME
+    Erreur:
+      type: object
+      properties:
+        message:
+          type: string
+          description: "Message traduit dans la langue de la requête"
+      required:
+        - message
+    ErreurValidation:
+      type: object
+      properties:
+        message:
+          type: string
+        violations:
+          type: object
+          additionalProperties:
+            type: string
+          description: "Un message par champ en erreur"
+      required:
+        - message
+    Page:
+      type: object
+      properties:
+        elements:
+          type: array
+          items: {}
+        total:
+          type: integer
+        page:
+          type: integer
+        pages:
+          type: integer
+      required:
+        - elements
+        - total
+        - page
+        - pages
+      description: "Liste paginée par 20 éléments"
+    Membre:
+      type: object
+      properties:
+        id:
+          type: integer
+        pseudo:
+          type: string
+        avatar:
+          type:
+            - string
+            - "null"
+        estPrive:
+          type: boolean
+      description: "Membre tel que les autres le voient : jamais son e-mail, son prénom ni sa date de naissance"
+    Moi:
+      type: object
+      properties:
+        id:
+          type: integer
+        prenom:
+          type: string
+        pseudo:
+          type: string
+        email:
+          type: string
+        dateNaissance:
+          type: string
+          format: date
+        avatar:
+          type:
+            - string
+            - "null"
+        bio:
+          type:
+            - string
+            - "null"
+        estPrive:
+          type: boolean
+        langue:
+          type: string
+          enum:
+            - fr
+            - en
+            - pt
+        ville:
+          type:
+            - string
+            - "null"
+        estMineur:
+          type: boolean
+        estAdmin:
+          type: boolean
+        lectureSeule:
+          type: boolean
+        rattachement:
+          type:
+            - object
+            - "null"
+          properties:
+            id:
+              type: integer
+            statut:
+              type: string
+              enum:
+                - EN_ATTENTE
+                - ACCEPTEE
+            adulte:
+              $ref: "#/components/schemas/Membre"
+            createdAt:
+              type: string
+              format: date-time
+        aDesLogements:
+          type: boolean
+        notificationsNonLues:
+          type: integer
+        messagesNonLus:
+          type: integer
+    Categorie:
+      type: object
+      properties:
+        id:
+          type: integer
+        nom:
+          type: string
+        famille:
+          $ref: "#/components/schemas/FamilleCategorie"
+        champs:
+          type: array
+          items:
+            type: string
+        zoneTenue:
+          oneOf:
+            - $ref: "#/components/schemas/ZoneTenue"
+            - type: "null"
+        climat:
+          $ref: "#/components/schemas/Climat"
+    Type:
+      type: object
+      properties:
+        id:
+          type: integer
+        nom:
+          type: string
+    Stockage:
+      type: object
+      properties:
+        id:
+          type: integer
+        nom:
+          type: string
+        nomLibre:
+          type:
+            - string
+            - "null"
+        type:
+          $ref: "#/components/schemas/Type"
+        nbArticles:
+          type: integer
+    Piece:
+      type: object
+      properties:
+        id:
+          type: integer
+        nom:
+          type: string
+        nomLibre:
+          type:
+            - string
+            - "null"
+        type:
+          $ref: "#/components/schemas/Type"
+        nbArticles:
+          type: integer
+        stockages:
+          type: array
+          items:
+            $ref: "#/components/schemas/Stockage"
+    LogementResume:
+      type: object
+      properties:
+        id:
+          type: integer
+        nom:
+          type: string
+        role:
+          type: string
+          enum:
+            - ADULTE
+            - MINEUR
+        nbMembres:
+          type: integer
+    Logement:
+      allOf:
+        - $ref: "#/components/schemas/LogementResume"
+        - type: object
+          properties:
+            estAdulte:
+              type: boolean
+            pieces:
+              type: array
+              items:
+                $ref: "#/components/schemas/Piece"
+            membres:
+              type: array
+              items:
+                allOf:
+                  - $ref: "#/components/schemas/Membre"
+                  - type: object
+                    properties:
+                      role:
+                        type: string
+                      estMoi:
+                        type: boolean
+    Emplacement:
+      type: object
+      properties:
+        logement:
+          $ref: "#/components/schemas/Type"
+        piece:
+          $ref: "#/components/schemas/Type"
+        stockage:
+          oneOf:
+            - $ref: "#/components/schemas/Type"
+            - type: "null"
+      description: "Montré seulement aux membres du logement"
+    ArticleResume:
+      type: object
+      properties:
+        id:
+          type: integer
+        titre:
+          type: string
+        categorie:
+          $ref: "#/components/schemas/Type"
+        famille:
+          $ref: "#/components/schemas/FamilleCategorie"
+        sousTitre:
+          type: string
+        statut:
+          $ref: "#/components/schemas/StatutArticle"
+        estPrive:
+          type: boolean
+        photo:
+          type:
+            - string
+            - "null"
+        proprietaire:
+          $ref: "#/components/schemas/Membre"
+        createdAt:
+          type: string
+          format: date-time
+        emplacement:
+          $ref: "#/components/schemas/Emplacement"
+    Details:
+      type: object
+      description: "Champs de la famille : marque, couleur, matiere, taille (vêtement) ; marque, modele, couleur, matiere (accessoire) ; auteur, isbn (livre) ; artiste, ean (vinyle)"
+      additionalProperties:
+        type:
+          - string
+          - "null"
+    Pret:
+      type: object
+      properties:
+        id:
+          type: integer
+        emprunteur:
+          oneOf:
+            - $ref: "#/components/schemas/Membre"
+            - type: "null"
+        emprunteurNom:
+          type: string
+        note:
+          type:
+            - string
+            - "null"
+        datePret:
+          type: string
+          format: date
+        dateRetourPrevue:
+          type:
+            - string
+            - "null"
+          format: date
+        dateRetourReelle:
+          type:
+            - string
+            - "null"
+          format: date
+        enCours:
+          type: boolean
+        enRetard:
+          type: boolean
+    Article:
+      type: object
+      properties:
+        id:
+          type: integer
+        titre:
+          type: string
+        categorie:
+          $ref: "#/components/schemas/Categorie"
+        details:
+          $ref: "#/components/schemas/Details"
+        note:
+          type:
+            - string
+            - "null"
+        estPrive:
+          type: boolean
+        statut:
+          $ref: "#/components/schemas/StatutArticle"
+        modeAjout:
+          type: string
+          enum:
+            - SCAN_IMAGE
+            - SCAN_CODE_BARRES
+            - MANUEL
+        photos:
+          type: array
+          items:
+            type: string
+        proprietaire:
+          $ref: "#/components/schemas/Membre"
+        estAMoi:
+          type: boolean
+        emplacement:
+          oneOf:
+            - $ref: "#/components/schemas/Emplacement"
+            - type: "null"
+        annonce:
+          type:
+            - object
+            - "null"
+          properties:
+            id:
+              type: integer
+            prix:
+              type: number
+            etat:
+              $ref: "#/components/schemas/EtatArticle"
+            statut:
+              $ref: "#/components/schemas/StatutAnnonce"
+        pret:
+          oneOf:
+            - $ref: "#/components/schemas/Pret"
+            - type: "null"
+        droits:
+          type: object
+          properties:
+            peutModifier:
+              type: boolean
+            peutDeplacer:
+              type: boolean
+            peutPreter:
+              type: boolean
+            peutVendre:
+              type: boolean
+            peutRetirerVente:
+              type: boolean
+            peutRendre:
+              type: boolean
+            peutSupprimer:
+              type: boolean
+            peutCommenter:
+              type: boolean
+            commentairesVisibles:
+              type: boolean
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+    ArticleSaisie:
+      type: object
+      properties:
+        categorieId:
+          type: integer
+        titre:
+          type: string
+        details:
+          $ref: "#/components/schemas/Details"
+        note:
+          type:
+            - string
+            - "null"
+        estPrive:
+          type: boolean
+        pieceId:
+          type: integer
+        stockageId:
+          type:
+            - integer
+            - "null"
+        scanId:
+          type: string
+          description: "Numéro de la tâche de scan dont la photo devient celle de l'article"
+        couverture:
+          type: string
+          description: "Image de couverture (https) trouvée par code-barres"
+      required:
+        - categorieId
+        - titre
+        - pieceId
+    TacheScan:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        statut:
+          type: string
+          enum:
+            - EN_COURS
+            - TERMINE
+            - ECHEC
+        photo:
+          type: string
+        proposition:
+          type:
+            - object
+            - "null"
+          properties:
+            categorie:
+              oneOf:
+                - $ref: "#/components/schemas/Categorie"
+                - type: "null"
+            titre:
+              type:
+                - string
+                - "null"
+            details:
+              $ref: "#/components/schemas/Details"
+        raison:
+          type:
+            - string
+            - "null"
+          enum:
+            - INDISPONIBLE
+            - LIMITE
+            - SANS_REPONSE
+        createdAt:
+          type: string
+          format: date-time
+    Annonce:
+      type: object
+      properties:
+        id:
+          type: integer
+        prix:
+          type: number
+        etat:
+          $ref: "#/components/schemas/EtatArticle"
+        statut:
+          $ref: "#/components/schemas/StatutAnnonce"
+        createdAt:
+          type: string
+          format: date-time
+        reserveeAt:
+          type:
+            - string
+            - "null"
+          format: date-time
+        vendueAt:
+          type:
+            - string
+            - "null"
+          format: date-time
+        vendeur:
+          $ref: "#/components/schemas/Membre"
+        acheteur:
+          oneOf:
+            - $ref: "#/components/schemas/Membre"
+            - type: "null"
+        estAMoi:
+          type: boolean
+        article:
+          $ref: "#/components/schemas/ArticleResume"
+      description: "Jamais la pièce ni le stockage de l'article"
+    AnnonceDetail:
+      allOf:
+        - $ref: "#/components/schemas/Annonce"
+        - type: object
+          properties:
+            categorie:
+              $ref: "#/components/schemas/Categorie"
+            details:
+              $ref: "#/components/schemas/Details"
+            photos:
+              type: array
+              items:
+                type: string
+            refusReservation:
+              type:
+                - string
+                - "null"
+              enum:
+                - VISITEUR
+                - VENDEUR
+                - MINEUR
+                - INDISPONIBLE
+                - RESERVEE
+            peutAnnuler:
+              type: boolean
+    Message:
+      type: object
+      properties:
+        id:
+          type: integer
+        contenu:
+          type: string
+        envoyeAt:
+          type: string
+          format: date-time
+        expediteur:
+          $ref: "#/components/schemas/Membre"
+        deMoi:
+          type: boolean
+        lu:
+          type: boolean
+    Conversation:
+      type: object
+      properties:
+        id:
+          type: integer
+        annonce:
+          $ref: "#/components/schemas/Annonce"
+        acheteur:
+          $ref: "#/components/schemas/Membre"
+        vendeur:
+          $ref: "#/components/schemas/Membre"
+        estVendeur:
+          type: boolean
+        interlocuteur:
+          $ref: "#/components/schemas/Membre"
+        dernierMessage:
+          oneOf:
+            - $ref: "#/components/schemas/Message"
+            - type: "null"
+        nonLus:
+          type: integer
+        messages:
+          type: array
+          items:
+            $ref: "#/components/schemas/Message"
+    Meteo:
+      type: object
+      properties:
+        ville:
+          type:
+            - string
+            - "null"
+        temperature:
+          type: number
+        libelle:
+          type: string
+        pluie:
+          type: boolean
+    Look:
+      type: object
+      properties:
+        id:
+          type: integer
+        titre:
+          type: string
+        statut:
+          $ref: "#/components/schemas/StatutLook"
+        motifBrouillon:
+          type:
+            - string
+            - "null"
+        createdAt:
+          type: string
+          format: date-time
+        publieAt:
+          type:
+            - string
+            - "null"
+          format: date-time
+        createur:
+          $ref: "#/components/schemas/Membre"
+        relation:
+          $ref: "#/components/schemas/Relation"
+        estAMoi:
+          type: boolean
+        articles:
+          type: array
+          items:
+            $ref: "#/components/schemas/ArticleResume"
+        nbArticles:
+          type: integer
+        nbLikes:
+          type: integer
+        aime:
+          type: boolean
+        nbCommentaires:
+          type: integer
+        peutCommenter:
+          type: boolean
+    Commentaire:
+      type: object
+      properties:
+        id:
+          type: integer
+        auteur:
+          $ref: "#/components/schemas/Membre"
+        contenu:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+        peutSupprimer:
+          type: boolean
+        peutSignaler:
+          type: boolean
+    Profil:
+      allOf:
+        - $ref: "#/components/schemas/Membre"
+        - type: object
+          properties:
+            bio:
+              type:
+                - string
+                - "null"
+            relation:
+              $ref: "#/components/schemas/Relation"
+            estMoi:
+              type: boolean
+            voitContenu:
+              type: boolean
+            nbAbonnes:
+              type: integer
+            nbAbonnements:
+              type: integer
+            peutSignaler:
+              type: boolean
+    Notification:
+      type: object
+      properties:
+        id:
+          type: integer
+        type:
+          $ref: "#/components/schemas/TypeNotification"
+        acteur:
+          oneOf:
+            - $ref: "#/components/schemas/Membre"
+            - type: "null"
+        donnees:
+          type: object
+        createdAt:
+          type: string
+          format: date-time
+        lue:
+          type: boolean
+    Invitation:
+      type: object
+      properties:
+        id:
+          type: integer
+        type:
+          type: string
+          enum:
+            - INVITATION
+            - DEMANDE
+        logement:
+          $ref: "#/components/schemas/Type"
+        membre:
+          $ref: "#/components/schemas/Membre"
+        auteur:
+          oneOf:
+            - $ref: "#/components/schemas/Membre"
+            - type: "null"
+        createdAt:
+          type: string
+          format: date-time
+    Compte:
+      allOf:
+        - $ref: "#/components/schemas/Membre"
+        - type: object
+          properties:
+            statut:
+              $ref: "#/components/schemas/StatutCompte"
+            estAdmin:
+              type: boolean
+            createdAt:
+              type: string
+              format: date-time
+    GroupeSignalements:
+      type: object
+      properties:
+        id:
+          type: integer
+        cibleType:
+          $ref: "#/components/schemas/TypeCible"
+        cibleId:
+          type: integer
+        extrait:
+          type: string
+        membreSignale:
+          oneOf:
+            - $ref: "#/components/schemas/Compte"
+            - type: "null"
+        nombre:
+          type: integer
+        statut:
+          type: string
+          enum:
+            - OUVERT
+            - TRAITE
+        decision:
+          oneOf:
+            - $ref: "#/components/schemas/DecisionSignalement"
+            - type: "null"
+        traitePar:
+          type:
+            - string
+            - "null"
+        traiteAt:
+          type:
+            - string
+            - "null"
+          format: date-time
+        createdAt:
+          type: string
+          format: date-time
+        signalements:
+          type: array
+          items:
+            type: object
+            properties:
+              id:
+                type: integer
+              motif:
+                $ref: "#/components/schemas/MotifSignalement"
+              precision:
+                type:
+                  - string
+                  - "null"
+              signaleur:
+                oneOf:
+                  - $ref: "#/components/schemas/Membre"
+                  - type: "null"
+              createdAt:
+                type: string
+                format: date-time
+    LigneJournal:
+      type: object
+      properties:
+        id:
+          type: integer
+        administrateur:
+          type: string
+        domaine:
+          type: string
+          enum:
+            - COMPTES
+            - LISTES
+            - SIGNALEMENTS
+        action:
+          type: string
+        cible:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+    Indicateur:
+      type: object
+      properties:
+        total:
+          type: integer
+        semaine:
+          type: integer
