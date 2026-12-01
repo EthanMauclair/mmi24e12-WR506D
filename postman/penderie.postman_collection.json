@@ -1,218 +1,132 @@
 {
   "info": {
-    "name": "Penderie API",
-    "description": "Collection Postman de l'API de la penderie.\n\nL'authentification se fait par cookie de session : lancez d'abord « Connexion », Postman renvoie ensuite le cookie automatiquement.\n\nLes requêtes d'inventaire utilisent les variables logementId, pieceId et articleId, remplies par les tests des requêtes précédentes. Avec les données de démonstration (doctrine:fixtures:load --group=demo), le compte lea@exemple.fr / penderie2026 est propriétaire du logement « Appartement Lyon ».",
+    "_postman_id": "de733df7-85f0-43c6-a7c9-56f56cd250bf",
+    "name": "Penderie — API (contrat v2)",
+    "description": "Parcours de l'API sur les données de démonstration (`doctrine:fixtures:load --group=demo -n`).\n\nLancer les dossiers dans l'ordre : chaque requête enregistre les identifiants utiles aux suivantes. La connexion ouvre une session (cookie). Description complète : backend/openapi.yaml.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "variable": [
     {
       "key": "baseUrl",
-      "value": "http://localhost:8080"
+      "value": "http://localhost:8080/api"
     },
     {
-      "key": "email",
-      "value": "lea@exemple.fr"
-    },
-    {
-      "key": "motDePasse",
-      "value": "penderie2026"
-    },
-    {
-      "key": "logementId",
-      "value": ""
-    },
-    {
-      "key": "pieceId",
-      "value": ""
-    },
-    {
-      "key": "articleId",
-      "value": ""
-    },
-    {
-      "key": "categorieId",
-      "value": ""
-    },
-    {
-      "key": "photoScan",
-      "value": ""
-    },
-    {
-      "key": "pseudoMembre",
-      "value": "tom.martin"
-    },
-    {
-      "key": "commentaireId",
-      "value": ""
-    },
-    {
-      "key": "tenueArticleIds",
-      "value": "[]"
-    },
-    {
-      "key": "tenueId",
-      "value": ""
-    },
-    {
-      "key": "pretId",
-      "value": ""
-    },
-    {
-      "key": "annonceId",
-      "value": ""
-    },
-    {
-      "key": "conversationId",
-      "value": ""
-    },
-    {
-      "key": "emailAdmin",
-      "value": "admin@penderie.fr"
-    },
-    {
-      "key": "membreId",
-      "value": ""
-    },
-    {
-      "key": "couleurAdminId",
-      "value": ""
+      "key": "langue",
+      "value": "fr"
     }
   ],
   "item": [
     {
-      "name": "Health check",
-      "request": {
-        "method": "GET",
-        "header": [],
-        "url": {
-          "raw": "{{baseUrl}}/api/health",
-          "host": [
-            "{{baseUrl}}"
-          ],
-          "path": [
-            "api",
-            "health"
-          ]
-        }
-      },
-      "event": [
-        {
-          "listen": "test",
-          "script": {
-            "type": "text/javascript",
-            "exec": [
-              "pm.test('Status 200', () => pm.response.to.have.status(200));",
-              "pm.test('API ok', () => pm.expect(pm.response.json().status).to.eql('ok'));"
-            ]
-          }
-        }
-      ]
-    },
-    {
-      "name": "Authentification",
+      "name": "Compte",
+      "description": "Section 1 du contrat : connexion, réglages, mot de passe, tableau de bord.",
       "item": [
         {
-          "name": "Inscription",
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              },
-              {
-                "key": "Accept",
-                "value": "application/json"
-              }
-            ],
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"pseudo\": \"nouveau.membre\",\n  \"email\": \"nouveau@exemple.fr\",\n  \"motDePasse\": \"motdepasse\",\n  \"dateNaissance\": \"1999-03-01\",\n  \"estPrive\": false,\n  \"conditionsAcceptees\": true,\n  \"emailTuteur\": null\n}"
-            },
-            "url": {
-              "raw": "{{baseUrl}}/api/inscription",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "api",
-                "inscription"
-              ]
-            },
-            "description": "Crée le compte et connecte l'utilisateur. Un mineur doit indiquer emailTuteur (e-mail d'un compte majeur existant). Erreurs de validation : 422 avec un objet violations { champ: message }."
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test('Compte créé (201) ou déjà existant (422)', () => pm.expect(pm.response.code).to.be.oneOf([201, 422]));"
-                ]
-              }
-            }
-          ]
-        },
-        {
-          "name": "Connexion",
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              },
-              {
-                "key": "Accept",
-                "value": "application/json"
-              }
-            ],
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"email\": \"{{email}}\",\n  \"motDePasse\": \"{{motDePasse}}\"\n}"
-            },
-            "url": {
-              "raw": "{{baseUrl}}/api/connexion",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "api",
-                "connexion"
-              ]
-            },
-            "description": "Ouvre une session (cookie PHPSESSID). 401 si les identifiants sont incorrects, 429 après 5 échecs."
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
-                  "pm.test('Utilisateur renvoyé', () => pm.expect(pm.response.json().email).to.eql(pm.collectionVariables.get('email')));"
-                ]
-              }
-            }
-          ]
-        },
-        {
-          "name": "Utilisateur connecté",
+          "name": "Santé de l'API",
           "request": {
             "method": "GET",
             "header": [
               {
                 "key": "Accept",
                 "value": "application/json"
+              },
+              {
+                "key": "Accept-Language",
+                "value": "{{langue}}"
               }
             ],
             "url": {
-              "raw": "{{baseUrl}}/api/moi",
+              "raw": "{{baseUrl}}/health",
               "host": [
                 "{{baseUrl}}"
               ],
               "path": [
-                "api",
+                "health"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Statut 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Connexion (Léa)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept-Language",
+                "value": "{{langue}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/connexion",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "connexion"
+              ]
+            },
+            "description": "Ouvre la session : Postman garde le cookie pour les requêtes suivantes.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"lea.martin@exemple.fr\",\n  \"motDePasse\": \"penderie2026\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Statut 200', () => pm.response.to.have.status(200));",
+                  "pm.collectionVariables.set('moiId', pm.response.json().id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Mon compte",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept-Language",
+                "value": "{{langue}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/moi",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
                 "moi"
               ]
             }
@@ -223,7 +137,183 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('Status 200', () => pm.response.to.have.status(200));"
+                  "pm.test('Statut 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Changer mes réglages",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept-Language",
+                "value": "{{langue}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/moi",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "moi"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"bio\": \"Garde-robe capsule, vinyles et romans.\",\n  \"langue\": \"fr\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Statut 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Mon tableau de bord",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept-Language",
+                "value": "{{langue}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/moi/tableau-de-bord",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "moi",
+                "tableau-de-bord"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Statut 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Demandes de rattachement reçues",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept-Language",
+                "value": "{{langue}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/moi/rattachements",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "moi",
+                "rattachements"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Statut 200', () => pm.response.to.have.status(200));",
+                  "const tom = pm.response.json().find(r => r.mineur.pseudo === 'tom.l');",
+                  "if (tom) pm.collectionVariables.set('rattachementId', tom.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Mot de passe oublié (réponse neutre)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept-Language",
+                "value": "{{langue}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/mot-de-passe/oubli",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "mot-de-passe",
+                "oubli"
+              ]
+            },
+            "description": "L'e-mail arrive dans Mailpit : http://localhost:8025",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"lea.martin@exemple.fr\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Statut 202', () => pm.response.to.have.status(202));"
                 ]
               }
             }
@@ -232,7 +322,8 @@
       ]
     },
     {
-      "name": "Inventaire",
+      "name": "Logements",
+      "description": "Section 2 : logements, pièces, stockages, invitations.",
       "item": [
         {
           "name": "Mes logements",
@@ -242,15 +333,18 @@
               {
                 "key": "Accept",
                 "value": "application/json"
+              },
+              {
+                "key": "Accept-Language",
+                "value": "{{langue}}"
               }
             ],
             "url": {
-              "raw": "{{baseUrl}}/api/logements",
+              "raw": "{{baseUrl}}/logements",
               "host": [
                 "{{baseUrl}}"
               ],
               "path": [
-                "api",
                 "logements"
               ]
             }
@@ -261,78 +355,38 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
-                  "const logements = pm.response.json();",
-                  "if (logements.length) { pm.collectionVariables.set('logementId', logements[0].id); }"
+                  "pm.test('Statut 200', () => pm.response.to.have.status(200));",
+                  "const paris = pm.response.json().find(l => l.nom.startsWith('Paris'));",
+                  "pm.collectionVariables.set('logementId', paris.id);"
                 ]
               }
             }
           ]
         },
         {
-          "name": "Créer un logement",
+          "name": "Voir le logement",
           "request": {
-            "method": "POST",
+            "method": "GET",
             "header": [
               {
-                "key": "Content-Type",
+                "key": "Accept",
                 "value": "application/json"
               },
               {
-                "key": "Accept",
-                "value": "application/json"
+                "key": "Accept-Language",
+                "value": "{{langue}}"
               }
             ],
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"nom\": \"Maison de vacances\"\n}"
-            },
             "url": {
-              "raw": "{{baseUrl}}/api/logements",
+              "raw": "{{baseUrl}}/logements/{{logementId}}",
               "host": [
                 "{{baseUrl}}"
               ],
               "path": [
-                "api",
-                "logements"
-              ]
-            },
-            "description": "Refusé (422) pour un membre mineur."
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test('Status 201', () => pm.response.to.have.status(201));"
-                ]
-              }
-            }
-          ]
-        },
-        {
-          "name": "Détail d'un logement",
-          "request": {
-            "method": "GET",
-            "header": [
-              {
-                "key": "Accept",
-                "value": "application/json"
-              }
-            ],
-            "url": {
-              "raw": "{{baseUrl}}/api/logements/{{logementId}}",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "api",
                 "logements",
                 "{{logementId}}"
               ]
-            },
-            "description": "Pièces, nombre d'articles, de pièces et d'articles prêtés. 403 si l'on n'est pas membre du logement."
+            }
           },
           "event": [
             {
@@ -340,31 +394,35 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
-                  "const logement = pm.response.json();",
-                  "if (logement.pieces.length) { pm.collectionVariables.set('pieceId', logement.pieces[0].id); }"
+                  "pm.test('Statut 200', () => pm.response.to.have.status(200));",
+                  "const chambre = pm.response.json().pieces.find(p => p.type.nom === 'Chambre');",
+                  "pm.collectionVariables.set('pieceId', chambre.id);",
+                  "pm.collectionVariables.set('stockageId', chambre.stockages[0].id);"
                 ]
               }
             }
           ]
         },
         {
-          "name": "Rechercher un article",
+          "name": "Où est rangé… ?",
           "request": {
             "method": "GET",
             "header": [
               {
                 "key": "Accept",
                 "value": "application/json"
+              },
+              {
+                "key": "Accept-Language",
+                "value": "{{langue}}"
               }
             ],
             "url": {
-              "raw": "{{baseUrl}}/api/logements/{{logementId}}/recherche?q=levi",
+              "raw": "{{baseUrl}}/logements/{{logementId}}/recherche?q=pull",
               "host": [
                 "{{baseUrl}}"
               ],
               "path": [
-                "api",
                 "logements",
                 "{{logementId}}",
                 "recherche"
@@ -372,11 +430,10 @@
               "query": [
                 {
                   "key": "q",
-                  "value": "levi"
+                  "value": "pull"
                 }
               ]
-            },
-            "description": "Recherche par titre, catégorie, marque ou couleur (2 caractères minimum). Chaque résultat indique son emplacement."
+            }
           },
           "event": [
             {
@@ -384,43 +441,124 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('Status 200', () => pm.response.to.have.status(200));"
+                  "pm.test('Statut 200', () => pm.response.to.have.status(200));"
                 ]
               }
             }
           ]
         },
         {
-          "name": "Ajouter une pièce",
+          "name": "Types de pièces",
           "request": {
-            "method": "POST",
+            "method": "GET",
             "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              },
               {
                 "key": "Accept",
                 "value": "application/json"
+              },
+              {
+                "key": "Accept-Language",
+                "value": "{{langue}}"
               }
             ],
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"nom\": \"Cave\"\n}"
-            },
             "url": {
-              "raw": "{{baseUrl}}/api/logements/{{logementId}}/pieces",
+              "raw": "{{baseUrl}}/types-pieces",
               "host": [
                 "{{baseUrl}}"
               ],
               "path": [
-                "api",
+                "types-pieces"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Statut 200', () => pm.response.to.have.status(200));",
+                  "pm.collectionVariables.set('typePieceId', pm.response.json().find(t => t.nom === 'Cuisine').id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Types de stockages",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept-Language",
+                "value": "{{langue}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/types-stockages",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "types-stockages"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Statut 200', () => pm.response.to.have.status(200));",
+                  "pm.collectionVariables.set('typeStockageId', pm.response.json()[0].id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Créer une pièce",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept-Language",
+                "value": "{{langue}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/logements/{{logementId}}/pieces",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
                 "logements",
                 "{{logementId}}",
                 "pieces"
               ]
             },
-            "description": "Réservé au propriétaire du logement (403 sinon). 422 si le nom est vide ou déjà utilisé."
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"typeId\": {{typePieceId}},\n  \"nom\": null\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
           },
           "event": [
             {
@@ -428,80 +566,51 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('Créée (201) ou déjà existante (422)', () => pm.expect(pm.response.code).to.be.oneOf([201, 422]));"
+                  "pm.test('Statut 201', () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set('nouvellePieceId', pm.response.json().id);"
                 ]
               }
             }
           ]
         },
         {
-          "name": "Détail d'une pièce",
-          "request": {
-            "method": "GET",
-            "header": [
-              {
-                "key": "Accept",
-                "value": "application/json"
-              }
-            ],
-            "url": {
-              "raw": "{{baseUrl}}/api/pieces/{{pieceId}}",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "api",
-                "pieces",
-                "{{pieceId}}"
-              ]
-            },
-            "description": "Stockages de la pièce et articles visibles (sans les articles personnels des autres membres)."
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
-                  "const piece = pm.response.json();",
-                  "if (piece.articles.length) { pm.collectionVariables.set('articleId', piece.articles[0].id); }"
-                ]
-              }
-            }
-          ]
-        },
-        {
-          "name": "Ajouter un stockage",
+          "name": "Créer un stockage",
           "request": {
             "method": "POST",
             "header": [
               {
-                "key": "Content-Type",
+                "key": "Accept",
                 "value": "application/json"
               },
               {
-                "key": "Accept",
+                "key": "Accept-Language",
+                "value": "{{langue}}"
+              },
+              {
+                "key": "Content-Type",
                 "value": "application/json"
               }
             ],
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"nom\": \"Panier\",\n  \"type\": \"BOITE\"\n}"
-            },
             "url": {
-              "raw": "{{baseUrl}}/api/pieces/{{pieceId}}/stockages",
+              "raw": "{{baseUrl}}/pieces/{{nouvellePieceId}}/stockages",
               "host": [
                 "{{baseUrl}}"
               ],
               "path": [
-                "api",
                 "pieces",
-                "{{pieceId}}",
+                "{{nouvellePieceId}}",
                 "stockages"
               ]
             },
-            "description": "Types : ARMOIRE, PENDERIE, COMMODE, ETAGERE, PLACARD, BIBLIOTHEQUE, BOITE, AUTRE. Réservé au propriétaire du logement."
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"typeId\": {{typeStockageId}},\n  \"nom\": \"Placard à épices\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
           },
           "event": [
             {
@@ -509,34 +618,80 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('Créé (201) ou déjà existant (422)', () => pm.expect(pm.response.code).to.be.oneOf([201, 422]));"
+                  "pm.test('Statut 201', () => pm.response.to.have.status(201));"
                 ]
               }
             }
           ]
         },
         {
-          "name": "Détail d'un article",
+          "name": "Supprimer la pièce créée",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept-Language",
+                "value": "{{langue}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/pieces/{{nouvellePieceId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "pieces",
+                "{{nouvellePieceId}}"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Statut 204', () => pm.response.to.have.status(204));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Articles d'un stockage",
           "request": {
             "method": "GET",
             "header": [
               {
                 "key": "Accept",
                 "value": "application/json"
+              },
+              {
+                "key": "Accept-Language",
+                "value": "{{langue}}"
               }
             ],
             "url": {
-              "raw": "{{baseUrl}}/api/articles/{{articleId}}",
+              "raw": "{{baseUrl}}/stockages/{{stockageId}}/articles?page=1",
               "host": [
                 "{{baseUrl}}"
               ],
               "path": [
-                "api",
-                "articles",
-                "{{articleId}}"
+                "stockages",
+                "{{stockageId}}",
+                "articles"
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "1"
+                }
               ]
-            },
-            "description": "403 pour un article personnel d'un autre membre."
+            }
           },
           "event": [
             {
@@ -544,42 +699,38 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('Status 200', () => pm.response.to.have.status(200));"
+                  "pm.test('Statut 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Articles prêtés masqués', () => pm.expect(pm.response.json().pretesMasques).to.be.a('number'));"
                 ]
               }
             }
           ]
         },
         {
-          "name": "Rendre un article personnel",
+          "name": "Lien d'invitation",
           "request": {
-            "method": "PATCH",
+            "method": "GET",
             "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              },
               {
                 "key": "Accept",
                 "value": "application/json"
+              },
+              {
+                "key": "Accept-Language",
+                "value": "{{langue}}"
               }
             ],
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"estPersonnel\": false\n}"
-            },
             "url": {
-              "raw": "{{baseUrl}}/api/articles/{{articleId}}",
+              "raw": "{{baseUrl}}/logements/{{logementId}}/lien-invitation",
               "host": [
                 "{{baseUrl}}"
               ],
               "path": [
-                "api",
-                "articles",
-                "{{articleId}}"
+                "logements",
+                "{{logementId}}",
+                "lien-invitation"
               ]
-            },
-            "description": "Seule la personne qui a ajouté l'article peut le rendre personnel (403 sinon)."
+            }
           },
           "event": [
             {
@@ -587,7 +738,44 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('Status 200', () => pm.response.to.have.status(200));"
+                  "pm.test('Statut 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Mes invitations",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept-Language",
+                "value": "{{langue}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/moi/invitations",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "moi",
+                "invitations"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Statut 200', () => pm.response.to.have.status(200));"
                 ]
               }
             }
@@ -596,110 +784,30 @@
       ]
     },
     {
-      "name": "Ajout d'article (scan)",
+      "name": "Articles",
+      "description": "Section 3 : articles, scan photo en arrière-plan, code-barres.",
       "item": [
         {
-          "name": "Référentiels",
+          "name": "Catégories",
           "request": {
             "method": "GET",
             "header": [
               {
                 "key": "Accept",
                 "value": "application/json"
-              }
-            ],
-            "url": {
-              "raw": "{{baseUrl}}/api/referentiels",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "api",
-                "referentiels"
-              ]
-            },
-            "description": "Catégories (feuilles de l'arborescence), couleurs, formats de vinyle et états."
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
-                  "const pulls = pm.response.json().categories.find((c) => c.chemin === 'Femmes › Pulls et sweats › Pulls');",
-                  "if (pulls) { pm.collectionVariables.set('categorieId', pulls.id); }"
-                ]
-              }
-            }
-          ]
-        },
-        {
-          "name": "Emplacements et étiquettes",
-          "request": {
-            "method": "GET",
-            "header": [
+              },
               {
-                "key": "Accept",
-                "value": "application/json"
+                "key": "Accept-Language",
+                "value": "{{langue}}"
               }
             ],
             "url": {
-              "raw": "{{baseUrl}}/api/logements/{{logementId}}/rangement",
+              "raw": "{{baseUrl}}/categories",
               "host": [
                 "{{baseUrl}}"
               ],
               "path": [
-                "api",
-                "logements",
-                "{{logementId}}",
-                "rangement"
-              ]
-            },
-            "description": "Stockages (« Pièce › Stockage ») et étiquettes du logement, pour le formulaire d'ajout."
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test('Status 200', () => pm.response.to.have.status(200));"
-                ]
-              }
-            }
-          ]
-        },
-        {
-          "name": "Envoyer la photo d'un article",
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Accept",
-                "value": "application/json"
-              }
-            ],
-            "url": {
-              "raw": "{{baseUrl}}/api/scans/photo",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "api",
-                "scans",
-                "photo"
-              ]
-            },
-            "description": "Choisissez une photo dans le champ « photo » de l'onglet Body avant d'envoyer. La photo est réduite à 1024 px, convertie en JPEG et conservée ; son chemin est gardé dans la variable photoScan pour la requête « Analyser la photo (IA) ».",
-            "body": {
-              "mode": "formdata",
-              "formdata": [
-                {
-                  "key": "photo",
-                  "type": "file",
-                  "src": []
-                }
+                "categories"
               ]
             }
           },
@@ -709,15 +817,17 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('Photo enregistrée (201) ou absente (422)', () => pm.expect(pm.response.code).to.be.oneOf([201, 422]));",
-                  "if (pm.response.code === 201) { pm.collectionVariables.set('photoScan', pm.response.json().photo); }"
+                  "pm.test('Statut 200', () => pm.response.to.have.status(200));",
+                  "const cats = pm.response.json();",
+                  "pm.collectionVariables.set('categorieId', cats.find(c => c.nom === 'Pull').id);",
+                  "pm.collectionVariables.set('categorieLivreId', cats.find(c => c.nom === 'Livre').id);"
                 ]
               }
             }
           ]
         },
         {
-          "name": "Analyser la photo (IA)",
+          "name": "Créer un article (saisie manuelle)",
           "request": {
             "method": "POST",
             "header": [
@@ -726,120 +836,8 @@
                 "value": "application/json"
               },
               {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "url": {
-              "raw": "{{baseUrl}}/api/scans/analyse",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "api",
-                "scans",
-                "analyse"
-              ]
-            },
-            "description": "Demande à l'IA de pré-remplir la fiche d'après la photo envoyée juste avant (variable photoScan). Si la clé OpenRouter est configurée, renvoie des suggestions (catégorie, couleur, marque, titre) ; sinon ia.message explique pourquoi. 30 analyses par heure et par utilisateur.",
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"photo\": \"{{photoScan}}\"\n}"
-            }
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test('Analyse renvoyée (200) ou photo introuvable (422)', () => pm.expect(pm.response.code).to.be.oneOf([200, 422]));",
-                  "if (pm.response.code === 200) { pm.test('Réponse ia + suggestions', () => pm.expect(pm.response.json()).to.have.all.keys('ia', 'suggestions')); }"
-                ]
-              }
-            }
-          ]
-        },
-        {
-          "name": "Code-barres d'un livre",
-          "request": {
-            "method": "GET",
-            "header": [
-              {
-                "key": "Accept",
-                "value": "application/json"
-              }
-            ],
-            "url": {
-              "raw": "{{baseUrl}}/api/scans/code-barres/9782070360024",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "api",
-                "scans",
-                "code-barres",
-                "9782070360024"
-              ]
-            },
-            "description": "ISBN de « L'Étranger » (Folio) : fiche trouvée dans Open Library."
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test('Livre trouvé', () => pm.expect(pm.response.json().type).to.eql('LIVRE'));"
-                ]
-              }
-            }
-          ]
-        },
-        {
-          "name": "Code-barres d'un vinyle",
-          "request": {
-            "method": "GET",
-            "header": [
-              {
-                "key": "Accept",
-                "value": "application/json"
-              }
-            ],
-            "url": {
-              "raw": "{{baseUrl}}/api/scans/code-barres/0724384960629",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "api",
-                "scans",
-                "code-barres",
-                "0724384960629"
-              ]
-            },
-            "description": "EAN de « Discovery » (Daft Punk) : fiche trouvée dans MusicBrainz. 404 si le code est inconnu, 503 si les bases ne répondent pas."
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test('Disque trouvé (200) ou base occupée (503)', () => pm.expect(pm.response.code).to.be.oneOf([200, 503]));"
-                ]
-              }
-            }
-          ]
-        },
-        {
-          "name": "Ajouter un article",
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Accept",
-                "value": "application/json"
+                "key": "Accept-Language",
+                "value": "{{langue}}"
               },
               {
                 "key": "Content-Type",
@@ -847,19 +845,22 @@
               }
             ],
             "url": {
-              "raw": "{{baseUrl}}/api/articles",
+              "raw": "{{baseUrl}}/articles",
               "host": [
                 "{{baseUrl}}"
               ],
               "path": [
-                "api",
                 "articles"
               ]
             },
-            "description": "Saisie manuelle d'un vêtement. Pour un scan, ajoutez « photo » (chemin renvoyé par le scan) ou « couverture » (URL renvoyée par le code-barres), et le bloc « livre » ou « vinyle » selon la catégorie.",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"logementId\": {{logementId}},\n  \"stockageId\": null,\n  \"categorieId\": {{categorieId}},\n  \"titre\": \"Pull ajouté depuis Postman\",\n  \"modeAjout\": \"MANUEL\",\n  \"estPersonnel\": false,\n  \"etiquetteIds\": [],\n  \"vetement\": {\n    \"marque\": \"COS\",\n    \"couleurId\": null,\n    \"taille\": \"M\",\n    \"matiere\": \"Laine\"\n  }\n}"
+              "raw": "{\n  \"categorieId\": {{categorieId}},\n  \"titre\": \"Pull en cachemire\",\n  \"details\": {\n    \"marque\": \"Éric Bompard\",\n    \"couleur\": \"Gris perle\",\n    \"matiere\": \"Cachemire\",\n    \"taille\": \"M\"\n  },\n  \"note\": \"Lavage à la main\",\n  \"estPrive\": false,\n  \"pieceId\": {{pieceId}},\n  \"stockageId\": {{stockageId}}\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
             }
           },
           "event": [
@@ -868,7 +869,7 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('Status 201', () => pm.response.to.have.status(201));",
+                  "pm.test('Statut 201', () => pm.response.to.have.status(201));",
                   "pm.collectionVariables.set('articleId', pm.response.json().id);"
                 ]
               }
@@ -876,82 +877,79 @@
           ]
         },
         {
-          "name": "Modifier un article",
+          "name": "Voir l'article",
           "request": {
-            "method": "PUT",
+            "method": "GET",
             "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              },
               {
                 "key": "Accept",
                 "value": "application/json"
+              },
+              {
+                "key": "Accept-Language",
+                "value": "{{langue}}"
               }
             ],
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"titre\": \"Article modifié depuis Postman\",\n  \"categorieId\": {{categorieId}},\n  \"stockageId\": null,\n  \"etiquetteIds\": [],\n  \"vetement\": {\"marque\": \"COS\", \"couleurId\": null, \"taille\": \"L\", \"matiere\": \"Laine\"}\n}"
-            },
             "url": {
-              "raw": "{{baseUrl}}/api/articles/{{articleId}}",
+              "raw": "{{baseUrl}}/articles/{{articleId}}",
               "host": [
                 "{{baseUrl}}"
               ],
               "path": [
-                "api",
+                "articles",
+                "{{articleId}}"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Statut 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Modifier l'article",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept-Language",
+                "value": "{{langue}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/articles/{{articleId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
                 "articles",
                 "{{articleId}}"
               ]
             },
-            "description": "Remplace les informations de l'article (titre, catégorie, emplacement, étiquettes, détail). Réservé à celui qui l'a ajouté ou au propriétaire du logement. Le bloc « formulaire » de GET /api/articles/{id} donne les valeurs actuelles. Modifie l'article créé par la requête précédente."
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
-                  "pm.test('Titre modifié', () => pm.expect(pm.response.json().titre).to.eql('Article modifié depuis Postman'));"
-                ]
-              }
-            }
-          ]
-        }
-      ]
-    },
-    {
-      "name": "Réseau social",
-      "description": "Profils, abonnements, amis et commentaires. Lancez d'abord « Authentification › Connexion » (Léa). Les requêtes GET fonctionnent aussi sans être connecté, pour un profil public.",
-      "item": [
-        {
-          "name": "Rechercher des membres",
-          "request": {
-            "method": "GET",
-            "header": [
-              {
-                "key": "Accept",
-                "value": "application/json"
-              }
-            ],
-            "url": {
-              "raw": "{{baseUrl}}/api/membres?q=tom",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "api",
-                "membres"
-              ],
-              "query": [
-                {
-                  "key": "q",
-                  "value": "tom"
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"note\": \"Lavage à la main, à plat\",\n  \"estPrive\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
                 }
-              ]
-            },
-            "description": "Recherche par pseudo, prénom ou nom (2 caractères minimum)."
+              }
+            }
           },
           "event": [
             {
@@ -959,269 +957,14 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('Recherche (200)', () => pm.response.to.have.status(200));",
-                  "pm.test('Aucun e-mail exposé', () => pm.response.json().forEach((m) => pm.expect(m).to.not.have.property('email')));"
+                  "pm.test('Statut 200', () => pm.response.to.have.status(200));"
                 ]
               }
             }
           ]
         },
         {
-          "name": "Profil d'un membre",
-          "request": {
-            "method": "GET",
-            "header": [
-              {
-                "key": "Accept",
-                "value": "application/json"
-              }
-            ],
-            "url": {
-              "raw": "{{baseUrl}}/api/profils/{{pseudoMembre}}",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "api",
-                "profils",
-                "{{pseudoMembre}}"
-              ]
-            },
-            "description": "Profil, compteurs et relation avec le membre connecté."
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test('Profil (200)', () => pm.response.to.have.status(200));",
-                  "pm.test('Relation renvoyée', () => pm.expect(pm.response.json()).to.have.property('relation'));"
-                ]
-              }
-            }
-          ]
-        },
-        {
-          "name": "Articles d'un profil",
-          "request": {
-            "method": "GET",
-            "header": [
-              {
-                "key": "Accept",
-                "value": "application/json"
-              }
-            ],
-            "url": {
-              "raw": "{{baseUrl}}/api/profils/{{pseudoMembre}}/articles",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "api",
-                "profils",
-                "{{pseudoMembre}}",
-                "articles"
-              ]
-            },
-            "description": "Articles du membre, sans leur emplacement. 403 pour un profil privé qu'on ne suit pas."
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test('Articles ou accès refusé', () => pm.expect(pm.response.code).to.be.oneOf([200, 401, 403]));",
-                  "if (pm.response.code === 200) { pm.test('Sans emplacement', () => pm.response.json().forEach((a) => pm.expect(a).to.not.have.property('emplacement'))); }"
-                ]
-              }
-            }
-          ]
-        },
-        {
-          "name": "Abonnés d'un membre",
-          "request": {
-            "method": "GET",
-            "header": [
-              {
-                "key": "Accept",
-                "value": "application/json"
-              }
-            ],
-            "url": {
-              "raw": "{{baseUrl}}/api/profils/{{pseudoMembre}}/abonnes",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "api",
-                "profils",
-                "{{pseudoMembre}}",
-                "abonnes"
-              ]
-            },
-            "description": "Abonnés acceptés. Sur son propre profil, indique en plus lesquels sont des amis."
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test('Abonnés ou accès refusé', () => pm.expect(pm.response.code).to.be.oneOf([200, 401, 403]));"
-                ]
-              }
-            }
-          ]
-        },
-        {
-          "name": "Abonnements d'un membre",
-          "request": {
-            "method": "GET",
-            "header": [
-              {
-                "key": "Accept",
-                "value": "application/json"
-              }
-            ],
-            "url": {
-              "raw": "{{baseUrl}}/api/profils/{{pseudoMembre}}/abonnements",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "api",
-                "profils",
-                "{{pseudoMembre}}",
-                "abonnements"
-              ]
-            },
-            "description": "Membres que ce membre suit."
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test('Abonnements ou accès refusé', () => pm.expect(pm.response.code).to.be.oneOf([200, 401, 403]));"
-                ]
-              }
-            }
-          ]
-        },
-        {
-          "name": "S'abonner",
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Accept",
-                "value": "application/json"
-              }
-            ],
-            "url": {
-              "raw": "{{baseUrl}}/api/profils/{{pseudoMembre}}/abonnement",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "api",
-                "profils",
-                "{{pseudoMembre}}",
-                "abonnement"
-              ]
-            },
-            "description": "Abonnement immédiat pour un profil public, demande en attente pour un profil privé."
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test('Abonnement (201)', () => pm.response.to.have.status(201));",
-                  "pm.test('Statut de l\\'abonnement', () => pm.expect(pm.response.json().relation.abonnement).to.be.oneOf(['ACCEPTE', 'EN_ATTENTE']));"
-                ]
-              }
-            }
-          ]
-        },
-        {
-          "name": "Se désabonner",
-          "request": {
-            "method": "DELETE",
-            "header": [
-              {
-                "key": "Accept",
-                "value": "application/json"
-              }
-            ],
-            "url": {
-              "raw": "{{baseUrl}}/api/profils/{{pseudoMembre}}/abonnement",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "api",
-                "profils",
-                "{{pseudoMembre}}",
-                "abonnement"
-              ]
-            },
-            "description": "Se désabonne, ou annule une demande en attente."
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test('Désabonnement (200)', () => pm.response.to.have.status(200));",
-                  "pm.test('Plus d\\'abonnement', () => pm.expect(pm.response.json().relation.abonnement).to.be.null);"
-                ]
-              }
-            }
-          ]
-        },
-        {
-          "name": "Demandes d'abonnement reçues",
-          "request": {
-            "method": "GET",
-            "header": [
-              {
-                "key": "Accept",
-                "value": "application/json"
-              }
-            ],
-            "url": {
-              "raw": "{{baseUrl}}/api/moi/demandes",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "api",
-                "moi",
-                "demandes"
-              ]
-            },
-            "description": "Demandes en attente (profil privé). Accepter : POST /api/moi/demandes/{id}/acceptation ; refuser : DELETE /api/moi/demandes/{id}."
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test('Demandes (200)', () => pm.response.to.have.status(200));"
-                ]
-              }
-            }
-          ]
-        },
-        {
-          "name": "Choisir un abonné comme ami",
+          "name": "Déplacer l'article",
           "request": {
             "method": "PUT",
             "header": [
@@ -1230,63 +973,34 @@
                 "value": "application/json"
               },
               {
+                "key": "Accept-Language",
+                "value": "{{langue}}"
+              },
+              {
                 "key": "Content-Type",
                 "value": "application/json"
               }
             ],
             "url": {
-              "raw": "{{baseUrl}}/api/moi/abonnes/tom.martin",
+              "raw": "{{baseUrl}}/articles/{{articleId}}/emplacement",
               "host": [
                 "{{baseUrl}}"
               ],
               "path": [
-                "api",
-                "moi",
-                "abonnes",
-                "tom.martin"
-              ]
-            },
-            "description": "Seul un abonné accepté peut devenir ami. Envoyez false pour le retirer de ses amis.",
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"estAmi\": true\n}"
-            }
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test('Ami choisi, ou pas un abonné (422)', () => pm.expect(pm.response.code).to.be.oneOf([200, 422]));"
-                ]
-              }
-            }
-          ]
-        },
-        {
-          "name": "Commentaires d'un article",
-          "request": {
-            "method": "GET",
-            "header": [
-              {
-                "key": "Accept",
-                "value": "application/json"
-              }
-            ],
-            "url": {
-              "raw": "{{baseUrl}}/api/articles/{{articleId}}/commentaires",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "api",
                 "articles",
                 "{{articleId}}",
-                "commentaires"
+                "emplacement"
               ]
             },
-            "description": "Commentaires de l'article (variable articleId, remplie par l'inventaire)."
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"pieceId\": {{pieceId}},\n  \"stockageId\": null\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
           },
           "event": [
             {
@@ -1294,14 +1008,64 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('Commentaires (200)', () => pm.response.to.have.status(200));"
+                  "pm.test('Statut 200', () => pm.response.to.have.status(200));"
                 ]
               }
             }
           ]
         },
         {
-          "name": "Commenter un article",
+          "name": "Rendre l'article public",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept-Language",
+                "value": "{{langue}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/articles/{{articleId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "articles",
+                "{{articleId}}"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"estPrive\": false\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Statut 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Lancer un scan photo",
           "request": {
             "method": "POST",
             "header": [
@@ -1310,196 +1074,31 @@
                 "value": "application/json"
               },
               {
-                "key": "Content-Type",
-                "value": "application/json"
+                "key": "Accept-Language",
+                "value": "{{langue}}"
               }
             ],
             "url": {
-              "raw": "{{baseUrl}}/api/articles/{{articleId}}/commentaires",
+              "raw": "{{baseUrl}}/scans",
               "host": [
                 "{{baseUrl}}"
               ],
               "path": [
-                "api",
-                "articles",
-                "{{articleId}}",
-                "commentaires"
+                "scans"
               ]
             },
-            "description": "Réservé à celui qui a ajouté l'article et à ses amis.",
+            "description": "Choisir une photo dans le champ « photo ». Répond tout de suite avec le numéro de tâche ; le worker analyse la photo.",
             "body": {
-              "mode": "raw",
-              "raw": "{\n  \"contenu\": \"Commentaire envoyé depuis Postman\"\n}"
-            }
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test('Commentaire publié, ou réservé aux amis (403)', () => pm.expect(pm.response.code).to.be.oneOf([201, 403]));",
-                  "if (pm.response.code === 201) { pm.collectionVariables.set('commentaireId', pm.response.json().id); }"
-                ]
-              }
-            }
-          ]
-        },
-        {
-          "name": "Supprimer un commentaire",
-          "request": {
-            "method": "DELETE",
-            "header": [
-              {
-                "key": "Accept",
-                "value": "application/json"
-              }
-            ],
-            "url": {
-              "raw": "{{baseUrl}}/api/commentaires/{{commentaireId}}",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "api",
-                "commentaires",
-                "{{commentaireId}}"
-              ]
-            },
-            "description": "Son auteur, ou celui qui a ajouté l'article."
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test('Supprimé, ou rien à supprimer', () => pm.expect(pm.response.code).to.be.oneOf([204, 404]));"
-                ]
-              }
-            }
-          ]
-        },
-        {
-          "name": "Modifier mon profil",
-          "request": {
-            "method": "PUT",
-            "header": [
-              {
-                "key": "Accept",
-                "value": "application/json"
-              },
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "url": {
-              "raw": "{{baseUrl}}/api/moi/profil",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "api",
-                "moi",
-                "profil"
-              ]
-            },
-            "description": "Remplace pseudo, prénom, nom, bio et confidentialité. Un profil qui devient public accepte les demandes en attente.",
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"pseudo\": \"lea.chine\",\n  \"prenom\": \"Léa\",\n  \"nom\": \"Martin\",\n  \"bio\": \"Chineuse lyonnaise : vêtements, vinyles et comics de seconde main.\",\n  \"estPrive\": true\n}"
-            }
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test('Profil modifié (200)', () => pm.response.to.have.status(200));"
-                ]
-              }
-            }
-          ]
-        }
-      ]
-    },
-    {
-      "name": "Tenues",
-      "description": "Générateur de tenue et tenues enregistrées. Lancez d'abord « Authentification › Connexion » et « Inventaire › Mes logements » (variable logementId).",
-      "item": [
-        {
-          "name": "Proposer une tenue",
-          "request": {
-            "method": "GET",
-            "header": [
-              {
-                "key": "Accept",
-                "value": "application/json"
-              }
-            ],
-            "url": {
-              "raw": "{{baseUrl}}/api/logements/{{logementId}}/tenue-proposee",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "api",
-                "logements",
-                "{{logementId}}",
-                "tenue-proposee"
-              ]
-            },
-            "description": "Sans météo : la tenue suit la saison."
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test('Proposition (200)', () => pm.response.to.have.status(200));",
-                  "const ids = pm.response.json().tenue.filter((l) => l.article).map((l) => l.article.id);",
-                  "pm.collectionVariables.set('tenueArticleIds', JSON.stringify(ids));"
-                ]
-              }
-            }
-          ]
-        },
-        {
-          "name": "Proposer une tenue selon la météo",
-          "request": {
-            "method": "GET",
-            "header": [
-              {
-                "key": "Accept",
-                "value": "application/json"
-              }
-            ],
-            "url": {
-              "raw": "{{baseUrl}}/api/logements/{{logementId}}/tenue-proposee?lat=45.764&lon=4.8357",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "api",
-                "logements",
-                "{{logementId}}",
-                "tenue-proposee"
-              ],
-              "query": [
+              "mode": "formdata",
+              "formdata": [
                 {
-                  "key": "lat",
-                  "value": "45.764"
-                },
-                {
-                  "key": "lon",
-                  "value": "4.8357"
+                  "key": "photo",
+                  "type": "file",
+                  "src": [],
+                  "description": "Choisir une image JPEG, PNG ou WebP"
                 }
               ]
-            },
-            "description": "Météo de Lyon (Open-Meteo) ; eviter écarte les vêtements de la proposition précédente."
+            }
           },
           "event": [
             {
@@ -1507,44 +1106,38 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('Proposition (200)', () => pm.response.to.have.status(200));",
-                  "pm.test('Météo renvoyée, ou indisponible', () => pm.expect(pm.response.json()).to.have.property('meteo'));"
+                  "pm.test('Statut 202', () => pm.response.to.have.status(202));",
+                  "pm.collectionVariables.set('scanId', pm.response.json().id);"
                 ]
               }
             }
           ]
         },
         {
-          "name": "Créer une étiquette",
+          "name": "Suivre le scan",
           "request": {
-            "method": "POST",
+            "method": "GET",
             "header": [
               {
                 "key": "Accept",
                 "value": "application/json"
               },
               {
-                "key": "Content-Type",
-                "value": "application/json"
+                "key": "Accept-Language",
+                "value": "{{langue}}"
               }
             ],
             "url": {
-              "raw": "{{baseUrl}}/api/logements/{{logementId}}/etiquettes",
+              "raw": "{{baseUrl}}/scans/{{scanId}}",
               "host": [
                 "{{baseUrl}}"
               ],
               "path": [
-                "api",
-                "logements",
-                "{{logementId}}",
-                "etiquettes"
+                "scans",
+                "{{scanId}}"
               ]
             },
-            "description": "Propriétaire et co-propriétaires. 422 si elle existe déjà dans le logement.",
-            "body": {
-              "mode": "raw",
-              "raw": "{\"nom\": \"Travail\"}"
-            }
+            "description": "Relancer jusqu'au statut TERMINE ou ECHEC."
           },
           "event": [
             {
@@ -1552,265 +1145,35 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('Créée, ou déjà existante (422)', () => pm.expect(pm.response.code).to.be.oneOf([201, 422]));"
+                  "pm.test('Statut 200', () => pm.response.to.have.status(200));"
                 ]
               }
             }
           ]
         },
         {
-          "name": "Enregistrer une tenue",
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Accept",
-                "value": "application/json"
-              },
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "url": {
-              "raw": "{{baseUrl}}/api/tenues",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "api",
-                "tenues"
-              ]
-            },
-            "description": "Articles de la dernière proposition (variable tenueArticleIds).",
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"titre\": \"Tenue Postman\",\n  \"description\": \"Enregistrée depuis Postman\",\n  \"estPrivee\": true,\n  \"articleIds\": {{tenueArticleIds}}\n}"
-            }
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test('Tenue enregistrée (201)', () => pm.response.to.have.status(201));",
-                  "pm.collectionVariables.set('tenueId', pm.response.json().id);"
-                ]
-              }
-            }
-          ]
-        },
-        {
-          "name": "Tenues d'un profil",
-          "request": {
-            "method": "GET",
-            "header": [
-              {
-                "key": "Accept",
-                "value": "application/json"
-              }
-            ],
-            "url": {
-              "raw": "{{baseUrl}}/api/profils/{{pseudoMembre}}/tenues",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "api",
-                "profils",
-                "{{pseudoMembre}}",
-                "tenues"
-              ]
-            },
-            "description": "Les tenues privées ne sont montrées qu'à leur créateur."
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test('Tenues ou accès refusé', () => pm.expect(pm.response.code).to.be.oneOf([200, 401, 403]));"
-                ]
-              }
-            }
-          ]
-        },
-        {
-          "name": "Fil des tenues",
-          "request": {
-            "method": "GET",
-            "header": [
-              {
-                "key": "Accept",
-                "value": "application/json"
-              }
-            ],
-            "url": {
-              "raw": "{{baseUrl}}/api/tenues/fil",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "api",
-                "tenues",
-                "fil"
-              ]
-            },
-            "description": "Tenues des membres suivis et les siennes. Page suivante : ?avant={identifiant de la dernière tenue}."
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test('Fil (200)', () => pm.response.to.have.status(200));",
-                  "pm.test('Tenues et suite', () => pm.expect(pm.response.json()).to.have.all.keys('tenues', 'suite'));"
-                ]
-              }
-            }
-          ]
-        },
-        {
-          "name": "Voir une tenue",
-          "request": {
-            "method": "GET",
-            "header": [
-              {
-                "key": "Accept",
-                "value": "application/json"
-              }
-            ],
-            "url": {
-              "raw": "{{baseUrl}}/api/tenues/{{tenueId}}",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "api",
-                "tenues",
-                "{{tenueId}}"
-              ]
-            },
-            "description": "Tenue avec ses likes, son dernier commentaire et les droits du membre connecté."
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test('Tenue (200)', () => pm.response.to.have.status(200));",
-                  "pm.test('Compteurs', () => pm.expect(pm.response.json()).to.include.keys('nbLikes', 'aime', 'nbCommentaires', 'peutCommenter'));"
-                ]
-              }
-            }
-          ]
-        },
-        {
-          "name": "Aimer une tenue",
-          "request": {
-            "method": "PUT",
-            "header": [
-              {
-                "key": "Accept",
-                "value": "application/json"
-              }
-            ],
-            "url": {
-              "raw": "{{baseUrl}}/api/tenues/{{tenueId}}/like",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "api",
-                "tenues",
-                "{{tenueId}}",
-                "like"
-              ]
-            },
-            "description": "Aimer deux fois ne compte qu'une fois."
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test('Aimée', () => pm.expect(pm.response.json().aime).to.be.true);"
-                ]
-              }
-            }
-          ]
-        },
-        {
-          "name": "Ne plus aimer une tenue",
+          "name": "Abandonner le scan",
           "request": {
             "method": "DELETE",
             "header": [
               {
                 "key": "Accept",
                 "value": "application/json"
-              }
-            ],
-            "url": {
-              "raw": "{{baseUrl}}/api/tenues/{{tenueId}}/like",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "api",
-                "tenues",
-                "{{tenueId}}",
-                "like"
-              ]
-            },
-            "description": ""
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test('Plus aimée', () => pm.expect(pm.response.json().aime).to.be.false);"
-                ]
-              }
-            }
-          ]
-        },
-        {
-          "name": "Commenter une tenue",
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Accept",
-                "value": "application/json"
               },
               {
-                "key": "Content-Type",
-                "value": "application/json"
+                "key": "Accept-Language",
+                "value": "{{langue}}"
               }
             ],
             "url": {
-              "raw": "{{baseUrl}}/api/tenues/{{tenueId}}/commentaires",
+              "raw": "{{baseUrl}}/scans/{{scanId}}",
               "host": [
                 "{{baseUrl}}"
               ],
               "path": [
-                "api",
-                "tenues",
-                "{{tenueId}}",
-                "commentaires"
+                "scans",
+                "{{scanId}}"
               ]
-            },
-            "description": "Réservé au créateur de la tenue et à ses amis.",
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"contenu\": \"Commentaire envoyé depuis Postman\"\n}"
             }
           },
           "event": [
@@ -1819,126 +1182,47 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('Commentaire publié, ou réservé aux amis (403)', () => pm.expect(pm.response.code).to.be.oneOf([201, 403]));"
+                  "pm.test('Statut 204', () => pm.response.to.have.status(204));"
                 ]
               }
             }
           ]
         },
         {
-          "name": "Commentaires d'une tenue",
+          "name": "Chercher par code-barres",
           "request": {
             "method": "GET",
             "header": [
               {
                 "key": "Accept",
                 "value": "application/json"
-              }
-            ],
-            "url": {
-              "raw": "{{baseUrl}}/api/tenues/{{tenueId}}/commentaires",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "api",
-                "tenues",
-                "{{tenueId}}",
-                "commentaires"
-              ]
-            },
-            "description": ""
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test('Commentaires (200)', () => pm.response.to.have.status(200));"
-                ]
-              }
-            }
-          ]
-        },
-        {
-          "name": "Supprimer une tenue",
-          "request": {
-            "method": "DELETE",
-            "header": [
+              },
               {
-                "key": "Accept",
-                "value": "application/json"
+                "key": "Accept-Language",
+                "value": "{{langue}}"
               }
             ],
             "url": {
-              "raw": "{{baseUrl}}/api/tenues/{{tenueId}}",
+              "raw": "{{baseUrl}}/codes-barres/9782070368228",
               "host": [
                 "{{baseUrl}}"
               ],
               "path": [
-                "api",
-                "tenues",
-                "{{tenueId}}"
+                "codes-barres",
+                "9782070368228"
               ]
             },
-            "description": "Seul son créateur peut la supprimer."
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test('Tenue supprimée (204)', () => pm.response.to.have.status(204));"
-                ]
-              }
-            }
-          ]
+            "description": "ISBN de L'Étranger (Folio). 404 si le code est inconnu, 503 si les bases ne répondent pas."
+          }
         }
       ]
     },
     {
       "name": "Prêts",
-      "description": "Suivi des prêts. Lancez d'abord « Authentification › Connexion » et « Inventaire › Détail d'un article » (variable articleId).",
+      "description": "Section 5 : prêter, suivre, marquer comme rendu.",
       "item": [
         {
-          "name": "Mes prêts",
-          "request": {
-            "method": "GET",
-            "header": [
-              {
-                "key": "Accept",
-                "value": "application/json"
-              }
-            ],
-            "url": {
-              "raw": "{{baseUrl}}/api/prets",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "api",
-                "prets"
-              ]
-            },
-            "description": "Prêts en cours (retour le plus proche d'abord) et rendus."
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test('Prêts (200)', () => pm.response.to.have.status(200));",
-                  "pm.test('En cours et rendus', () => pm.expect(pm.response.json()).to.have.all.keys('enCours', 'rendus'));"
-                ]
-              }
-            }
-          ]
-        },
-        {
-          "name": "Prêter un article",
+          "name": "Prêter l'article",
           "request": {
             "method": "POST",
             "header": [
@@ -1947,26 +1231,33 @@
                 "value": "application/json"
               },
               {
+                "key": "Accept-Language",
+                "value": "{{langue}}"
+              },
+              {
                 "key": "Content-Type",
                 "value": "application/json"
               }
             ],
             "url": {
-              "raw": "{{baseUrl}}/api/articles/{{articleId}}/prets",
+              "raw": "{{baseUrl}}/articles/{{articleId}}/pret",
               "host": [
                 "{{baseUrl}}"
               ],
               "path": [
-                "api",
                 "articles",
                 "{{articleId}}",
-                "prets"
+                "pret"
               ]
             },
-            "description": "À un simple nom (emprunteurNom) ou à un membre (emprunteur : son pseudo). 422 si l'article est déjà prêté.",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"emprunteurNom\": \"Marc\",\n  \"dateRetourPrevue\": \"2030-01-15\",\n  \"note\": \"Prêt créé depuis Postman\"\n}"
+              "raw": "{\n  \"emprunteurNom\": \"Mamie Jeanne\",\n  \"note\": \"Pour l'hiver\",\n  \"dateRetourPrevue\": \"2027-03-01\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
             }
           },
           "event": [
@@ -1975,36 +1266,116 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('Prêté, ou déjà prêté (422)', () => pm.expect(pm.response.code).to.be.oneOf([201, 422]));",
-                  "if (pm.response.code === 201) { pm.collectionVariables.set('pretId', pm.response.json().id); }"
+                  "pm.test('Statut 201', () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set('pretId', pm.response.json().id);"
                 ]
               }
             }
           ]
         },
         {
-          "name": "Marquer un prêt rendu",
+          "name": "Mes prêts en cours",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept-Language",
+                "value": "{{langue}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/prets",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "prets"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Statut 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Historique des prêts",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept-Language",
+                "value": "{{langue}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/prets?onglet=historique",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "prets"
+              ],
+              "query": [
+                {
+                  "key": "onglet",
+                  "value": "historique"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Statut 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Marquer comme rendu",
           "request": {
             "method": "POST",
             "header": [
               {
                 "key": "Accept",
                 "value": "application/json"
+              },
+              {
+                "key": "Accept-Language",
+                "value": "{{langue}}"
               }
             ],
             "url": {
-              "raw": "{{baseUrl}}/api/prets/{{pretId}}/retour",
+              "raw": "{{baseUrl}}/prets/{{pretId}}/retour",
               "host": [
                 "{{baseUrl}}"
               ],
               "path": [
-                "api",
                 "prets",
                 "{{pretId}}",
                 "retour"
               ]
-            },
-            "description": "L'article redevient disponible."
+            }
           },
           "event": [
             {
@@ -2012,34 +1383,36 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('Rendu, ou rien à rendre', () => pm.expect(pm.response.code).to.be.oneOf([200, 404, 422]));"
+                  "pm.test('Statut 200', () => pm.response.to.have.status(200));"
                 ]
               }
             }
           ]
         },
         {
-          "name": "Supprimer un prêt",
+          "name": "Supprimer la ligne d'historique",
           "request": {
             "method": "DELETE",
             "header": [
               {
                 "key": "Accept",
                 "value": "application/json"
+              },
+              {
+                "key": "Accept-Language",
+                "value": "{{langue}}"
               }
             ],
             "url": {
-              "raw": "{{baseUrl}}/api/prets/{{pretId}}",
+              "raw": "{{baseUrl}}/prets/{{pretId}}",
               "host": [
                 "{{baseUrl}}"
               ],
               "path": [
-                "api",
                 "prets",
                 "{{pretId}}"
               ]
-            },
-            "description": "Pour un prêt saisi par erreur."
+            }
           },
           "event": [
             {
@@ -2047,7 +1420,7 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('Supprimé, ou rien à supprimer', () => pm.expect(pm.response.code).to.be.oneOf([204, 404]));"
+                  "pm.test('Statut 204', () => pm.response.to.have.status(204));"
                 ]
               }
             }
@@ -2057,116 +1430,37 @@
     },
     {
       "name": "Marché",
-      "description": "Annonces et messagerie. Connecté avec Léa, les requêtes « vendeur » portent sur ses annonces ; pour écrire à un vendeur, connectez-vous avec un autre compte (sam@exemple.fr).",
+      "description": "Section 4 : annonces, réservation, vente, messagerie.",
       "item": [
         {
-          "name": "Mettre un article en vente",
+          "name": "Le marché",
           "request": {
-            "method": "POST",
+            "method": "GET",
             "header": [
               {
                 "key": "Accept",
                 "value": "application/json"
               },
               {
-                "key": "Content-Type",
-                "value": "application/json"
+                "key": "Accept-Language",
+                "value": "{{langue}}"
               }
             ],
             "url": {
-              "raw": "{{baseUrl}}/api/articles/{{articleId}}/annonce",
+              "raw": "{{baseUrl}}/annonces?page=1",
               "host": [
                 "{{baseUrl}}"
               ],
               "path": [
-                "api",
-                "articles",
-                "{{articleId}}",
-                "annonce"
-              ]
-            },
-            "description": "Réservé au membre qui a ajouté l'article, disponible et non personnel.",
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"prix\": \"18\",\n  \"description\": \"Annonce créée depuis Postman\"\n}"
-            }
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test('En vente, ou refusé (403 ou 422)', () => pm.expect(pm.response.code).to.be.oneOf([201, 403, 422]));",
-                  "if (pm.response.code === 201) { pm.collectionVariables.set('annonceId', pm.response.json().id); }"
-                ]
-              }
-            }
-          ]
-        },
-        {
-          "name": "Annonces du marché",
-          "request": {
-            "method": "GET",
-            "header": [
-              {
-                "key": "Accept",
-                "value": "application/json"
-              }
-            ],
-            "url": {
-              "raw": "{{baseUrl}}/api/annonces",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "api",
-                "annonces"
-              ]
-            },
-            "description": "Paramètres facultatifs : q, famille (vetements, vinyles, livres), mes=1. Garde la première annonce dans annonceId."
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test('Annonces (200)', () => pm.response.to.have.status(200));",
-                  "pm.test('Aucun emplacement', () => pm.response.json().annonces.forEach((a) => pm.expect(a.article).to.not.have.property('emplacement')));",
-                  "const annonces = pm.response.json().annonces; if (annonces.length && !pm.collectionVariables.get('annonceId')) { pm.collectionVariables.set('annonceId', annonces[0].id); }"
-                ]
-              }
-            }
-          ]
-        },
-        {
-          "name": "Mes annonces",
-          "request": {
-            "method": "GET",
-            "header": [
-              {
-                "key": "Accept",
-                "value": "application/json"
-              }
-            ],
-            "url": {
-              "raw": "{{baseUrl}}/api/annonces?mes=1",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "api",
                 "annonces"
               ],
               "query": [
                 {
-                  "key": "mes",
+                  "key": "page",
                   "value": "1"
                 }
               ]
-            },
-            "description": ""
+            }
           },
           "event": [
             {
@@ -2174,7 +1468,9 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('Mes annonces (200)', () => pm.response.to.have.status(200));"
+                  "pm.test('Statut 200', () => pm.response.to.have.status(200));",
+                  "const manteau = pm.response.json().elements.find(a => a.article.titre === 'Manteau laine camel');",
+                  "pm.collectionVariables.set('annonceId', manteau.id);"
                 ]
               }
             }
@@ -2188,20 +1484,22 @@
               {
                 "key": "Accept",
                 "value": "application/json"
+              },
+              {
+                "key": "Accept-Language",
+                "value": "{{langue}}"
               }
             ],
             "url": {
-              "raw": "{{baseUrl}}/api/annonces/{{annonceId}}",
+              "raw": "{{baseUrl}}/annonces/{{annonceId}}",
               "host": [
                 "{{baseUrl}}"
               ],
               "path": [
-                "api",
                 "annonces",
                 "{{annonceId}}"
               ]
-            },
-            "description": "Le vendeur voit toutes les conversations de son annonce ; un acheteur, la sienne."
+            }
           },
           "event": [
             {
@@ -2209,15 +1507,14 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('Annonce (200)', () => pm.response.to.have.status(200));",
-                  "const conversations = pm.response.json().conversations; if (conversations.length) { pm.collectionVariables.set('conversationId', conversations[0].id); }"
+                  "pm.test('Statut 200', () => pm.response.to.have.status(200));"
                 ]
               }
             }
           ]
         },
         {
-          "name": "Écrire au vendeur",
+          "name": "Réserver",
           "request": {
             "method": "POST",
             "header": [
@@ -2226,26 +1523,20 @@
                 "value": "application/json"
               },
               {
-                "key": "Content-Type",
-                "value": "application/json"
+                "key": "Accept-Language",
+                "value": "{{langue}}"
               }
             ],
             "url": {
-              "raw": "{{baseUrl}}/api/annonces/{{annonceId}}/conversations",
+              "raw": "{{baseUrl}}/annonces/{{annonceId}}/reservation",
               "host": [
                 "{{baseUrl}}"
               ],
               "path": [
-                "api",
                 "annonces",
                 "{{annonceId}}",
-                "conversations"
+                "reservation"
               ]
-            },
-            "description": "Crée la conversation au premier message. 422 si l'on est le vendeur.",
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"contenu\": \"Bonjour ! Est-ce toujours disponible ?\"\n}"
             }
           },
           "event": [
@@ -2254,8 +1545,97 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('Message envoyé, ou vendeur (422)', () => pm.expect(pm.response.code).to.be.oneOf([201, 422]));",
-                  "if (pm.response.code === 201) { pm.collectionVariables.set('conversationId', pm.response.json().id); }"
+                  "pm.test('Statut 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Annuler la réservation",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept-Language",
+                "value": "{{langue}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/annonces/{{annonceId}}/reservation",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "annonces",
+                "{{annonceId}}",
+                "reservation"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Statut 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Contacter la vendeuse",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept-Language",
+                "value": "{{langue}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/annonces/{{annonceId}}/conversations",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "annonces",
+                "{{annonceId}}",
+                "conversations"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"contenu\": \"Bonjour, le manteau est-il encore disponible ?\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Statut 200 ou 201', () => pm.expect(pm.response.code).to.be.oneOf([200, 201]));",
+                  "pm.collectionVariables.set('conversationId', pm.response.json().conversation.id);"
                 ]
               }
             }
@@ -2269,19 +1649,21 @@
               {
                 "key": "Accept",
                 "value": "application/json"
+              },
+              {
+                "key": "Accept-Language",
+                "value": "{{langue}}"
               }
             ],
             "url": {
-              "raw": "{{baseUrl}}/api/conversations",
+              "raw": "{{baseUrl}}/conversations",
               "host": [
                 "{{baseUrl}}"
               ],
               "path": [
-                "api",
                 "conversations"
               ]
-            },
-            "description": ""
+            }
           },
           "event": [
             {
@@ -2289,35 +1671,36 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('Conversations (200)', () => pm.response.to.have.status(200));",
-                  "pm.test('Non lus', () => pm.expect(pm.response.json()).to.have.property('nonLus'));"
+                  "pm.test('Statut 200', () => pm.response.to.have.status(200));"
                 ]
               }
             }
           ]
         },
         {
-          "name": "Lire une conversation",
+          "name": "Une conversation",
           "request": {
             "method": "GET",
             "header": [
               {
                 "key": "Accept",
                 "value": "application/json"
+              },
+              {
+                "key": "Accept-Language",
+                "value": "{{langue}}"
               }
             ],
             "url": {
-              "raw": "{{baseUrl}}/api/conversations/{{conversationId}}",
+              "raw": "{{baseUrl}}/conversations/{{conversationId}}",
               "host": [
                 "{{baseUrl}}"
               ],
               "path": [
-                "api",
                 "conversations",
                 "{{conversationId}}"
               ]
-            },
-            "description": "Marque les messages reçus comme lus."
+            }
           },
           "event": [
             {
@@ -2325,14 +1708,14 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('Conversation, ou pas participant (404)', () => pm.expect(pm.response.code).to.be.oneOf([200, 404]));"
+                  "pm.test('Statut 200', () => pm.response.to.have.status(200));"
                 ]
               }
             }
           ]
         },
         {
-          "name": "Envoyer un message",
+          "name": "Mettre mon article en vente",
           "request": {
             "method": "POST",
             "header": [
@@ -2341,26 +1724,33 @@
                 "value": "application/json"
               },
               {
+                "key": "Accept-Language",
+                "value": "{{langue}}"
+              },
+              {
                 "key": "Content-Type",
                 "value": "application/json"
               }
             ],
             "url": {
-              "raw": "{{baseUrl}}/api/conversations/{{conversationId}}/messages",
+              "raw": "{{baseUrl}}/articles/{{articleId}}/annonce",
               "host": [
                 "{{baseUrl}}"
               ],
               "path": [
-                "api",
-                "conversations",
-                "{{conversationId}}",
-                "messages"
+                "articles",
+                "{{articleId}}",
+                "annonce"
               ]
             },
-            "description": "",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"contenu\": \"Message envoyé depuis Postman\"\n}"
+              "raw": "{\n  \"prix\": 45,\n  \"etat\": \"TRES_BON_ETAT\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
             }
           },
           "event": [
@@ -2369,14 +1759,15 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('Envoyé, ou pas participant (404)', () => pm.expect(pm.response.code).to.be.oneOf([201, 404]));"
+                  "pm.test('Statut 201', () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set('monAnnonceId', pm.response.json().id);"
                 ]
               }
             }
           ]
         },
         {
-          "name": "Réserver une annonce",
+          "name": "Changer le prix",
           "request": {
             "method": "PATCH",
             "header": [
@@ -2385,131 +1776,8 @@
                 "value": "application/json"
               },
               {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "url": {
-              "raw": "{{baseUrl}}/api/annonces/{{annonceId}}",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "api",
-                "annonces",
-                "{{annonceId}}"
-              ]
-            },
-            "description": "Statuts : RESERVEE, EN_LIGNE, VENDUE (avec acheteur : pseudo), RETIREE. Réservé au vendeur.",
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"statut\": \"RESERVEE\"\n}"
-            }
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test('Modifiée, ou pas vendeur (403), ou terminée (422)', () => pm.expect(pm.response.code).to.be.oneOf([200, 403, 422]));"
-                ]
-              }
-            }
-          ]
-        }
-      ]
-    },
-    {
-      "name": "Mon espace",
-      "description": "Statistiques du membre connecté (« Authentification › Connexion »).",
-      "item": [
-        {
-          "name": "Mes statistiques",
-          "request": {
-            "method": "GET",
-            "header": [
-              {
-                "key": "Accept",
-                "value": "application/json"
-              }
-            ],
-            "url": {
-              "raw": "{{baseUrl}}/api/moi/statistiques",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "api",
-                "moi",
-                "statistiques"
-              ]
-            },
-            "description": "Articles par famille, statut, mode d'ajout et logement ; ajouts des 12 derniers mois ; couleurs et marques les plus présentes ; prêts, ventes et activité sociale."
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test('Statistiques (200)', () => pm.response.to.have.status(200));",
-                  "pm.test('Toutes les rubriques', () => pm.expect(pm.response.json()).to.have.all.keys('articles', 'ajoutsParMois', 'couleurs', 'marques', 'prets', 'ventes', 'social'));",
-                  "pm.test('12 mois', () => pm.expect(pm.response.json().ajoutsParMois).to.have.lengthOf(12));"
-                ]
-              }
-            }
-          ]
-        },
-        {
-          "name": "Back office refusé à un membre",
-          "request": {
-            "method": "GET",
-            "header": [
-              {
-                "key": "Accept",
-                "value": "application/json"
-              }
-            ],
-            "url": {
-              "raw": "{{baseUrl}}/api/admin/indicateurs",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "api",
-                "admin",
-                "indicateurs"
-              ]
-            },
-            "description": "Un simple membre reçoit 403."
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test('Interdit (403)', () => pm.response.to.have.status(403));"
-                ]
-              }
-            }
-          ]
-        }
-      ]
-    },
-    {
-      "name": "Back office",
-      "description": "Se connecte avec le compte super admin (admin@penderie.fr), puis parcourt les indicateurs, les membres, les référentiels et la modération.",
-      "item": [
-        {
-          "name": "Connexion super admin",
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Accept",
-                "value": "application/json"
+                "key": "Accept-Language",
+                "value": "{{langue}}"
               },
               {
                 "key": "Content-Type",
@@ -2517,19 +1785,23 @@
               }
             ],
             "url": {
-              "raw": "{{baseUrl}}/api/connexion",
+              "raw": "{{baseUrl}}/annonces/{{monAnnonceId}}",
               "host": [
                 "{{baseUrl}}"
               ],
               "path": [
-                "api",
-                "connexion"
+                "annonces",
+                "{{monAnnonceId}}"
               ]
             },
-            "description": "Remplace la session du membre par celle du super admin.",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"email\": \"{{emailAdmin}}\",\n  \"motDePasse\": \"{{motDePasse}}\"\n}"
+              "raw": "{\n  \"prix\": 39.9\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
             }
           },
           "event": [
@@ -2538,35 +1810,36 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('Connecté (200)', () => pm.response.to.have.status(200));",
-                  "pm.test('Super admin', () => pm.expect(pm.response.json().estSuperAdmin).to.be.true);"
+                  "pm.test('Statut 200', () => pm.response.to.have.status(200));"
                 ]
               }
             }
           ]
         },
         {
-          "name": "Indicateurs du site",
+          "name": "Mes ventes",
           "request": {
             "method": "GET",
             "header": [
               {
                 "key": "Accept",
                 "value": "application/json"
+              },
+              {
+                "key": "Accept-Language",
+                "value": "{{langue}}"
               }
             ],
             "url": {
-              "raw": "{{baseUrl}}/api/admin/indicateurs",
+              "raw": "{{baseUrl}}/moi/ventes",
               "host": [
                 "{{baseUrl}}"
               ],
               "path": [
-                "api",
-                "admin",
-                "indicateurs"
+                "moi",
+                "ventes"
               ]
-            },
-            "description": "KPI : membres, inventaires, place de marché, prêts, réseau social, courbes sur 30 jours."
+            }
           },
           "event": [
             {
@@ -2574,46 +1847,42 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('Indicateurs (200)', () => pm.response.to.have.status(200));",
-                  "pm.test('Toutes les rubriques', () => pm.expect(pm.response.json()).to.have.all.keys('membres', 'contenu', 'prets', 'marche', 'social', 'series', 'tops'));",
-                  "pm.test('30 jours', () => pm.expect(pm.response.json().series.inscriptions).to.have.lengthOf(30));"
+                  "pm.test('Statut 200', () => pm.response.to.have.status(200));"
                 ]
               }
             }
           ]
         },
         {
-          "name": "Rechercher des membres",
+          "name": "Historique des ventes",
           "request": {
             "method": "GET",
             "header": [
               {
                 "key": "Accept",
                 "value": "application/json"
+              },
+              {
+                "key": "Accept-Language",
+                "value": "{{langue}}"
               }
             ],
             "url": {
-              "raw": "{{baseUrl}}/api/admin/membres?q=tom&page=1",
+              "raw": "{{baseUrl}}/moi/ventes?onglet=historique",
               "host": [
                 "{{baseUrl}}"
               ],
               "path": [
-                "api",
-                "admin",
-                "membres"
+                "moi",
+                "ventes"
               ],
               "query": [
                 {
-                  "key": "q",
-                  "value": "tom"
-                },
-                {
-                  "key": "page",
-                  "value": "1"
+                  "key": "onglet",
+                  "value": "historique"
                 }
               ]
-            },
-            "description": "Par pseudo, e-mail ou nom ; 20 par page."
+            }
           },
           "event": [
             {
@@ -2621,82 +1890,35 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('Membres (200)', () => pm.response.to.have.status(200));",
-                  "const tom = pm.response.json().membres[0];",
-                  "pm.test('Tom trouvé', () => pm.expect(tom.pseudo).to.eql('tom.martin'));",
-                  "pm.collectionVariables.set('membreId', tom.id);"
+                  "pm.test('Statut 200', () => pm.response.to.have.status(200));"
                 ]
               }
             }
           ]
         },
         {
-          "name": "Fiche d'un membre",
+          "name": "Mes achats",
           "request": {
             "method": "GET",
             "header": [
               {
                 "key": "Accept",
                 "value": "application/json"
-              }
-            ],
-            "url": {
-              "raw": "{{baseUrl}}/api/admin/membres/{{membreId}}",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "api",
-                "admin",
-                "membres",
-                "{{membreId}}"
-              ]
-            },
-            "description": "Avec ce que supprimer son compte effacerait (impact)."
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test('Fiche (200)', () => pm.response.to.have.status(200));",
-                  "pm.test('Impact', () => pm.expect(pm.response.json().impact).to.have.all.keys('logements', 'articles', 'articlesAutres', 'tenues', 'commentaires'));"
-                ]
-              }
-            }
-          ]
-        },
-        {
-          "name": "Bloquer un membre",
-          "request": {
-            "method": "PATCH",
-            "header": [
-              {
-                "key": "Accept",
-                "value": "application/json"
               },
               {
-                "key": "Content-Type",
-                "value": "application/json"
+                "key": "Accept-Language",
+                "value": "{{langue}}"
               }
             ],
             "url": {
-              "raw": "{{baseUrl}}/api/admin/membres/{{membreId}}",
+              "raw": "{{baseUrl}}/moi/achats",
               "host": [
                 "{{baseUrl}}"
               ],
               "path": [
-                "api",
-                "admin",
-                "membres",
-                "{{membreId}}"
+                "moi",
+                "achats"
               ]
-            },
-            "description": "Le membre ne peut plus se connecter et sa session est fermée.",
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"estBloque\": true\n}"
             }
           },
           "event": [
@@ -2705,238 +1927,36 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('Bloqué', () => pm.expect(pm.response.json().estBloque).to.be.true);"
+                  "pm.test('Statut 200', () => pm.response.to.have.status(200));"
                 ]
               }
             }
           ]
         },
         {
-          "name": "Débloquer un membre",
-          "request": {
-            "method": "PATCH",
-            "header": [
-              {
-                "key": "Accept",
-                "value": "application/json"
-              },
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "url": {
-              "raw": "{{baseUrl}}/api/admin/membres/{{membreId}}",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "api",
-                "admin",
-                "membres",
-                "{{membreId}}"
-              ]
-            },
-            "description": "",
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"estBloque\": false\n}"
-            }
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test('Débloqué', () => pm.expect(pm.response.json().estBloque).to.be.false);"
-                ]
-              }
-            }
-          ]
-        },
-        {
-          "name": "Rôle inconnu refusé",
-          "request": {
-            "method": "PATCH",
-            "header": [
-              {
-                "key": "Accept",
-                "value": "application/json"
-              },
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "url": {
-              "raw": "{{baseUrl}}/api/admin/membres/{{membreId}}",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "api",
-                "admin",
-                "membres",
-                "{{membreId}}"
-              ]
-            },
-            "description": "Rôles possibles : MEMBRE, ADMIN, SUPER_ADMIN.",
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"role\": \"ROI\"\n}"
-            }
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test('Invalide (422)', () => pm.response.to.have.status(422));"
-                ]
-              }
-            }
-          ]
-        },
-        {
-          "name": "Référentiels",
-          "request": {
-            "method": "GET",
-            "header": [
-              {
-                "key": "Accept",
-                "value": "application/json"
-              }
-            ],
-            "url": {
-              "raw": "{{baseUrl}}/api/admin/referentiels",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "api",
-                "admin",
-                "referentiels"
-              ]
-            },
-            "description": "Catégories, couleurs et marques avec leur nombre d'articles."
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test('Référentiels (200)', () => pm.response.to.have.status(200));",
-                  "pm.test('Trois listes', () => pm.expect(pm.response.json()).to.have.all.keys('categories', 'couleurs', 'marques'));"
-                ]
-              }
-            }
-          ]
-        },
-        {
-          "name": "Ajouter une couleur",
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Accept",
-                "value": "application/json"
-              },
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "url": {
-              "raw": "{{baseUrl}}/api/admin/couleurs",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "api",
-                "admin",
-                "couleurs"
-              ]
-            },
-            "description": "Nom unique et code hexadécimal.",
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"nom\": \"Couleur Postman\",\n  \"codeHex\": \"#123456\"\n}"
-            }
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test('Ajoutée (201)', () => pm.response.to.have.status(201));",
-                  "pm.collectionVariables.set('couleurAdminId', pm.response.json().id);"
-                ]
-              }
-            }
-          ]
-        },
-        {
-          "name": "Supprimer la couleur",
+          "name": "Retirer de la vente",
           "request": {
             "method": "DELETE",
             "header": [
               {
                 "key": "Accept",
                 "value": "application/json"
-              }
-            ],
-            "url": {
-              "raw": "{{baseUrl}}/api/admin/couleurs/{{couleurAdminId}}",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "api",
-                "admin",
-                "couleurs",
-                "{{couleurAdminId}}"
-              ]
-            },
-            "description": "Refusé (422) si des articles la portent."
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test('Supprimée (204)', () => pm.response.to.have.status(204));"
-                ]
-              }
-            }
-          ]
-        },
-        {
-          "name": "Contenus à modérer",
-          "request": {
-            "method": "GET",
-            "header": [
+              },
               {
-                "key": "Accept",
-                "value": "application/json"
+                "key": "Accept-Language",
+                "value": "{{langue}}"
               }
             ],
             "url": {
-              "raw": "{{baseUrl}}/api/admin/moderation",
+              "raw": "{{baseUrl}}/annonces/{{monAnnonceId}}",
               "host": [
                 "{{baseUrl}}"
               ],
               "path": [
-                "api",
-                "admin",
-                "moderation"
+                "annonces",
+                "{{monAnnonceId}}"
               ]
-            },
-            "description": "Commentaires, annonces en ligne et tenues publiques récents."
+            }
           },
           "event": [
             {
@@ -2944,8 +1964,7 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('Modération (200)', () => pm.response.to.have.status(200));",
-                  "pm.test('Trois listes', () => pm.expect(pm.response.json()).to.have.all.keys('commentaires', 'annonces', 'tenues'));"
+                  "pm.test('Statut 204', () => pm.response.to.have.status(204));"
                 ]
               }
             }
@@ -2954,35 +1973,1667 @@
       ]
     },
     {
-      "name": "Déconnexion",
-      "request": {
-        "method": "POST",
-        "header": [
-          {
-            "key": "Accept",
-            "value": "application/json"
+      "name": "Looks",
+      "description": "Section 6 : météo, générateur, brouillons et publication.",
+      "item": [
+        {
+          "name": "Météo à Paris",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept-Language",
+                "value": "{{langue}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/meteo?ville=Paris",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "meteo"
+              ],
+              "query": [
+                {
+                  "key": "ville",
+                  "value": "Paris"
+                }
+              ]
+            },
+            "description": "503 si le service météo ne répond pas."
           }
-        ],
-        "url": {
-          "raw": "{{baseUrl}}/api/deconnexion",
-          "host": [
-            "{{baseUrl}}"
-          ],
-          "path": [
-            "api",
-            "deconnexion"
+        },
+        {
+          "name": "Générer un look",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept-Language",
+                "value": "{{langue}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/looks/proposition?ville=Paris",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "looks",
+                "proposition"
+              ],
+              "query": [
+                {
+                  "key": "ville",
+                  "value": "Paris"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Statut 200', () => pm.response.to.have.status(200));",
+                  "pm.collectionVariables.set('articleIds', JSON.stringify(pm.response.json().articles.map(a => a.id)));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Sauvegarder en brouillon",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept-Language",
+                "value": "{{langue}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/looks",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "looks"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"titre\": \"Look du jour\",\n  \"articleIds\": {{articleIds}}\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Statut 201', () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set('lookId', pm.response.json().id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Publier le look",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept-Language",
+                "value": "{{langue}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/looks/{{lookId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "looks",
+                "{{lookId}}"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"statut\": \"PUBLIE\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Statut 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Aimer le look",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept-Language",
+                "value": "{{langue}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/looks/{{lookId}}/like",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "looks",
+                "{{lookId}}",
+                "like"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Statut 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Mes looks publiés",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept-Language",
+                "value": "{{langue}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/moi/looks?onglet=publies",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "moi",
+                "looks"
+              ],
+              "query": [
+                {
+                  "key": "onglet",
+                  "value": "publies"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Statut 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Supprimer le look",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept-Language",
+                "value": "{{langue}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/looks/{{lookId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "looks",
+                "{{lookId}}"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Statut 204', () => pm.response.to.have.status(204));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Supprimer l'article créé",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept-Language",
+                "value": "{{langue}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/articles/{{articleId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "articles",
+                "{{articleId}}"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Statut 204', () => pm.response.to.have.status(204));"
+                ]
+              }
+            }
           ]
         }
-      },
-      "event": [
+      ]
+    },
+    {
+      "name": "Social",
+      "description": "Section 7 : profils, abonnements, fil, commentaires, notifications, signalements.",
+      "item": [
         {
-          "listen": "test",
-          "script": {
-            "type": "text/javascript",
-            "exec": [
-              "pm.test('Status 204', () => pm.response.to.have.status(204));"
-            ]
+          "name": "Chercher des profils",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept-Language",
+                "value": "{{langue}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/profils?q=lea",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "profils"
+              ],
+              "query": [
+                {
+                  "key": "q",
+                  "value": "lea"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Statut 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Profil de Camille",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept-Language",
+                "value": "{{langue}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/profils/camille.r",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "profils",
+                "camille.r"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Statut 200', () => pm.response.to.have.status(200));",
+                  "pm.collectionVariables.set('camilleId', pm.response.json().id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Collection de Camille",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept-Language",
+                "value": "{{langue}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/profils/camille.r/collection",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "profils",
+                "camille.r",
+                "collection"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Statut 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Looks de Camille",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept-Language",
+                "value": "{{langue}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/profils/camille.r/looks",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "profils",
+                "camille.r",
+                "looks"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Statut 200', () => pm.response.to.have.status(200));",
+                  "pm.collectionVariables.set('lookCamilleId', pm.response.json().elements[0].id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Profil privé non suivi (Noa vu par un visiteur)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept-Language",
+                "value": "{{langue}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/profils/noa.p",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "profils",
+                "noa.p"
+              ]
+            }
           }
+        },
+        {
+          "name": "Mon fil (looks)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept-Language",
+                "value": "{{langue}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/fil",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "fil"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Statut 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Mon fil (nouveaux articles)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept-Language",
+                "value": "{{langue}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/fil?rubrique=articles",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "fil"
+              ],
+              "query": [
+                {
+                  "key": "rubrique",
+                  "value": "articles"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Statut 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Commentaires d'un look",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept-Language",
+                "value": "{{langue}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/looks/{{lookCamilleId}}/commentaires",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "looks",
+                "{{lookCamilleId}}",
+                "commentaires"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Statut 200', () => pm.response.to.have.status(200));",
+                  "const spam = pm.response.json().elements.find(c => c.contenu.includes('promos'));",
+                  "if (spam) pm.collectionVariables.set('commentaireId', spam.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Commenter sans être ami (refusé)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept-Language",
+                "value": "{{langue}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/looks/{{lookCamilleId}}/commentaires",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "looks",
+                "{{lookCamilleId}}",
+                "commentaires"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"contenu\": \"Très joli !\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Statut 403', () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Mes abonnés",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept-Language",
+                "value": "{{langue}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/moi/abonnes",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "moi",
+                "abonnes"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Statut 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Promouvoir en ami",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept-Language",
+                "value": "{{langue}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/moi/abonnes/julie.b/ami",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "moi",
+                "abonnes",
+                "julie.b",
+                "ami"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Statut 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Retirer le statut d'ami",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept-Language",
+                "value": "{{langue}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/moi/abonnes/julie.b/ami",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "moi",
+                "abonnes",
+                "julie.b",
+                "ami"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Statut 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Mes notifications",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept-Language",
+                "value": "{{langue}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/notifications",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "notifications"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Statut 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Tout marquer comme lu",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept-Language",
+                "value": "{{langue}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/notifications/lecture",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "notifications",
+                "lecture"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Statut 204', () => pm.response.to.have.status(204));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Signaler un commentaire",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept-Language",
+                "value": "{{langue}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/signalements",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "signalements"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"cibleType\": \"COMMENTAIRE\",\n  \"cibleId\": {{commentaireId}},\n  \"motif\": \"SPAM\",\n  \"precision\": \"Publicité\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Statut 201 ou 422 (déjà signalé)', () => pm.expect(pm.response.code).to.be.oneOf([201, 422]));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Déconnexion",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept-Language",
+                "value": "{{langue}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/deconnexion",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "deconnexion"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Statut 204', () => pm.response.to.have.status(204));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Administrateur",
+      "description": "Section 8 : back office (compte admin@penderie.fr).",
+      "item": [
+        {
+          "name": "Connexion (administrateur)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept-Language",
+                "value": "{{langue}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/connexion",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "connexion"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"admin@penderie.fr\",\n  \"motDePasse\": \"penderie2026\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Statut 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Tableau de bord global",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept-Language",
+                "value": "{{langue}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/admin/tableau-de-bord",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "admin",
+                "tableau-de-bord"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Statut 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Comptes",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept-Language",
+                "value": "{{langue}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/admin/comptes?q=noa",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "admin",
+                "comptes"
+              ],
+              "query": [
+                {
+                  "key": "q",
+                  "value": "noa"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Statut 200', () => pm.response.to.have.status(200));",
+                  "pm.collectionVariables.set('compteId', pm.response.json().elements[0].id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Inspecter un compte",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept-Language",
+                "value": "{{langue}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/admin/comptes/{{compteId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "admin",
+                "comptes",
+                "{{compteId}}"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Statut 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Conversations du compte (inscrit au journal)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept-Language",
+                "value": "{{langue}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/admin/comptes/{{compteId}}/conversations",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "admin",
+                "comptes",
+                "{{compteId}}",
+                "conversations"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Statut 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Signalements ouverts",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept-Language",
+                "value": "{{langue}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/admin/signalements",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "admin",
+                "signalements"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Statut 200', () => pm.response.to.have.status(200));",
+                  "const g = pm.response.json().elements[0];",
+                  "if (g) pm.collectionVariables.set('signalementId', g.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Voir un signalement",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept-Language",
+                "value": "{{langue}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/admin/signalements/{{signalementId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "admin",
+                "signalements",
+                "{{signalementId}}"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Statut 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Classer sans suite",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept-Language",
+                "value": "{{langue}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/admin/signalements/{{signalementId}}/decision",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "admin",
+                "signalements",
+                "{{signalementId}}",
+                "decision"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"decision\": \"CLASSE_SANS_SUITE\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Statut 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Catégories",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept-Language",
+                "value": "{{langue}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/admin/categories",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "admin",
+                "categories"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Statut 200', () => pm.response.to.have.status(200));",
+                  "pm.collectionVariables.set('categorieRobeId', pm.response.json().find(c => c.nomFrancais === 'Robe').id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Supprimer une catégorie utilisée (refusé)",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept-Language",
+                "value": "{{langue}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/admin/categories/{{categorieRobeId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "admin",
+                "categories",
+                "{{categorieRobeId}}"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Statut 422', () => pm.response.to.have.status(422));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Ajouter une catégorie",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept-Language",
+                "value": "{{langue}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/admin/categories",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "admin",
+                "categories"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nom\": \"Kimono\",\n  \"famille\": \"VETEMENT\",\n  \"zoneTenue\": \"COUCHE_EXTERIEURE\",\n  \"climat\": \"TOUS\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Statut 201', () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set('nouvelleCategorieId', pm.response.json().id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Supprimer la catégorie ajoutée",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept-Language",
+                "value": "{{langue}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/admin/categories/{{nouvelleCategorieId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "admin",
+                "categories",
+                "{{nouvelleCategorieId}}"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Statut 204', () => pm.response.to.have.status(204));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Types de pièces",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept-Language",
+                "value": "{{langue}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/admin/types-pieces",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "admin",
+                "types-pieces"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Statut 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Types de stockages",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept-Language",
+                "value": "{{langue}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/admin/types-stockages",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "admin",
+                "types-stockages"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Statut 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Journal des actions",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept-Language",
+                "value": "{{langue}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/admin/journal",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "admin",
+                "journal"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Statut 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Journal : listes",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept-Language",
+                "value": "{{langue}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/admin/journal?domaine=listes",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "admin",
+                "journal"
+              ],
+              "query": [
+                {
+                  "key": "domaine",
+                  "value": "listes"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Statut 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Déconnexion",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept-Language",
+                "value": "{{langue}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/deconnexion",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "deconnexion"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Statut 204', () => pm.response.to.have.status(204));"
+                ]
+              }
+            }
+          ]
         }
       ]
     }
