@@ -1,0 +1,23 @@
+framework:
+    messenger:
+        # Messages qui échouent trois fois : gardés pour être examinés (messenger:failed:show)
+        failure_transport: failed
+
+        transports:
+            # File d'attente en base (table messenger_messages), lue par le conteneur « worker »
+            async:
+                dsn: '%env(MESSENGER_TRANSPORT_DSN)%'
+                retry_strategy:
+                    max_retries: 2
+                    delay: 2000
+            failed: 'doctrine://default?queue_name=failed&auto_setup=0'
+
+        routing:
+            # Analyse d'une photo par l'IA : faite en arrière-plan, l'écran suit la tâche
+            App\Message\AnalyserScan: async
+
+when@test:
+    framework:
+        messenger:
+            transports:
+                async: 'sync://'
