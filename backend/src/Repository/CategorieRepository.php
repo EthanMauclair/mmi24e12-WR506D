@@ -18,42 +18,42 @@ class CategorieRepository extends ServiceEntityRepository
     }
 
     /**
-     * Catégories sans enfant (celles qu'on attribue à un article), avec leurs parents chargés.
-     *
-     * @param list<FamilleCategorie> $familles toutes les familles si vide
+     * Catégories proposées à l'IA pour un vêtement ou un accessoire.
      *
      * @return list<Categorie>
      */
-    public function findFeuilles(array $familles = []): array
+    public function portables(): array
     {
-        $qb = $this->createQueryBuilder('c')
-            ->addSelect('p', 'r')
-            ->leftJoin('c.parent', 'p')
-            ->leftJoin('p.parent', 'r')
-            ->leftJoin('c.enfants', 'e')
-            ->andWhere('e.id IS NULL')
-            ->orderBy('c.id', 'ASC');
-
-        if ([] !== $familles) {
-            $qb->andWhere('c.famille IN (:familles)')->setParameter('familles', $familles);
-        }
-
-        return $qb->getQuery()->getResult();
+        return $this->findBy(['famille' => [FamilleCategorie::VETEMENT, FamilleCategorie::ACCESSOIRE]], ['nom' => 'ASC']);
     }
 
     /**
-     * @param list<string> $chemin racine › sous-catégorie › catégorie
+     * Catégorie d'un livre ou d'un vinyle trouvé par code-barres : celle du nom donné, sinon la première de la famille.
      */
-    public function findParChemin(array $chemin): ?Categorie
+    public function pourFamille(FamilleCategorie $famille, ?string $nomPrefere = null): ?Categorie
     {
-        $categorie = null;
-        foreach ($chemin as $nom) {
-            $categorie = $this->findOneBy(['nom' => $nom, 'parent' => $categorie]);
-            if (null === $categorie) {
-                return null;
+        if (null !== $nomPrefere) {
+            $categorie = $this->findOneBy(['nom' => $nomPrefere, 'famille' => $famille]);
+            if (null !== $categorie) {
+                return $categorie;
             }
         }
 
-        return $categorie;
+        return $this->findOneBy(['famille' => $famille], ['id' => 'ASC']);
+    }
+
+    /**
+     * Nombre d'articles par catégorie (back office).
+     *
+     * @return array<int, int>
+     */
+    public function compterArticles(): array
+    {
+        $resultat = [];
+        foreach ($this->getEntityManager()->getConnection()->fetchAllAssociative('SELECT categorie_id, COUNT(*) AS n FROM article GROUP BY categorie_id') as $ligne) {
+            $resultat[(int) $ligne['categorie_id']] = (int) $ligne['n'];
+        }
+
+        return $resultat;
     }
 }

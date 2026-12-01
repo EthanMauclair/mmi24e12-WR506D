@@ -2,12 +2,16 @@
 
 namespace App\Repository;
 
+use App\Entity\Abonnement;
 use App\Entity\Article;
-use App\Entity\DetailVetement;
 use App\Entity\Logement;
 use App\Entity\Piece;
+use App\Entity\Stockage;
 use App\Entity\Utilisateur;
+use App\Enum\FamilleCategorie;
+use App\Enum\StatutAbonnement;
 use App\Enum\StatutArticle;
+use App\Enum\StatutCompte;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
 use Doctrine\ORM\QueryBuilder;
 use Doctrine\Persistence\ManagerRegistry;
@@ -17,86 +21,89 @@ use Doctrine\Persistence\ManagerRegistry;
  */
 class ArticleRepository extends ServiceEntityRepository
 {
+    /** Articles affichés dans le logement : les prêtés sont masqués, les vendus n'y sont plus */
+    public const VISIBLES_DANS_LOGEMENT = [StatutArticle::RANGE, StatutArticle::EN_VENTE];
+
     public function __construct(ManagerRegistry $registry)
     {
         parent::__construct($registry, Article::class);
     }
 
     /**
-     * Articles du logement visibles par l'utilisateur : un article personnel n'est vu que par celui qui l'a ajouté.
+     * Nombre d'articles visibles par pièce et par stockage d'un logement.
+     *
+     * @return array{pieces: array<int, int>, stockages: array<int, int>}
      */
-    private function visibles(Logement $logement, Utilisateur $utilisateur): QueryBuilder
+    public function compteurs(Logement $logement, ?int $categorieId = null): array
     {
-        return $this->createQueryBuilder('a')
+        $requete = $this->createQueryBuilder('a')
+            ->select('IDENTITY(a.piece) AS piece, IDENTITY(a.stockage) AS stockage, COUNT(a.id) AS n')
             ->andWhere('a.logement = :logement')
-            ->andWhere('a.estPersonnel = false OR a.proprietaire = :utilisateur')
+            ->andWhere('a.statut IN (:visibles)')
             ->setParameter('logement', $logement)
-            ->setParameter('utilisateur', $utilisateur);
-    }
-
-    /**
-     * @return array{articles: int, pretes: int}
-     */
-    public function compterDansLogement(Logement $logement, Utilisateur $utilisateur): array
-    {
-        $resultat = $this->visibles($logement, $utilisateur)
-            ->select('COUNT(a.id) AS articles')
-            ->addSelect('SUM(CASE WHEN a.statut = :prete THEN 1 ELSE 0 END) AS pretes')
-            ->setParameter('prete', StatutArticle::PRETE)
-            ->getQuery()
-            ->getSingleResult();
-
-        return ['articles' => (int) $resultat['articles'], 'pretes' => (int) $resultat['pretes']];
-    }
-
-    /**
-     * @return array<int, int> nombre d'articles visibles par identifiant de pièce
-     */
-    public function compterParPiece(Logement $logement, Utilisateur $utilisateur): array
-    {
-        $lignes = $this->visibles($logement, $utilisateur)
-            ->select('IDENTITY(s.piece) AS piece, COUNT(a.id) AS nombre')
-            ->join('a.stockage', 's')
-            ->groupBy('s.piece')
-            ->getQuery()
-            ->getArrayResult();
-
-        $nombres = [];
-        foreach ($lignes as $ligne) {
-            $nombres[(int) $ligne['piece']] = (int) $ligne['nombre'];
+            ->setParameter('visibles', self::VISIBLES_DANS_LOGEMENT)
+            ->groupBy('a.piece, a.stockage');
+        if (null !== $categorieId) {
+            $requete->andWhere('a.categorie = :categorie')->setParameter('categorie', $categorieId);
         }
 
-        return $nombres;
+        $compteurs = ['pieces' => [], 'stockages' => []];
+        foreach ($requete->getQuery()->getArrayResult() as $ligne) {
+            $compteurs['pieces'][(int) $ligne['piece']] = ($compteurs['pieces'][(int) $ligne['piece']] ?? 0) + (int) $ligne['n'];
+            if (null !== $ligne['stockage']) {
+                $compteurs['stockages'][(int) $ligne['stockage']] = (int) $ligne['n'];
+            }
+        }
+
+        return $compteurs;
     }
 
     /**
-     * @return list<Article>
+     * Articles visibles d'une pièce (tous ses stockages compris) ou d'un stockage, les plus récents d'abord.
      */
-    public function findVisiblesDansPiece(Piece $piece, Utilisateur $utilisateur): array
+    public function requeteRangement(Piece|Stockage $lieu, ?int $categorieId = null): QueryBuilder
     {
-        return $this->visibles($piece->getLogement(), $utilisateur)
-            ->join('a.stockage', 's')
-            ->andWhere('s.piece = :piece')
-            ->setParameter('piece', $piece)
+        $requete = $this->createQueryBuilder('a')
+            ->join('a.categorie', 'c')->addSelect('c')
+            ->andWhere($lieu instanceof Piece ? 'a.piece = :lieu' : 'a.stockage = :lieu')
+            ->andWhere('a.statut IN (:visibles)')
+            ->setParameter('lieu', $lieu)
+            ->setParameter('visibles', self::VISIBLES_DANS_LOGEMENT)
             ->orderBy('a.createdAt', 'DESC')
-            ->getQuery()
-            ->getResult();
+            ->addOrderBy('a.id', 'DESC');
+        if (null !== $categorieId) {
+            $requete->andWhere('a.categorie = :categorie')->setParameter('categorie', $categorieId);
+        }
+
+        return $requete;
+    }
+
+    /** Articles prêtés de ce lieu, masqués de la liste (« 2 articles prêtés ne sont pas affichés ») */
+    public function compterPretes(Piece|Stockage $lieu): int
+    {
+        return $this->count([$lieu instanceof Piece ? 'piece' : 'stockage' => $lieu, 'statut' => StatutArticle::PRETE]);
     }
 
     /**
-     * Recherche par titre, catégorie, marque ou couleur.
+     * « Où est rangé… ? » : articles visibles du logement dont le nom, la catégorie ou un détail correspond.
      *
      * @return list<Article>
      */
-    public function rechercher(Logement $logement, Utilisateur $utilisateur, string $texte, int $limite = 20): array
+    public function rechercher(Logement $logement, string $texte, int $limite = 30): array
     {
-        return $this->visibles($logement, $utilisateur)
-            ->join('a.categorie', 'c')
-            ->leftJoin(DetailVetement::class, 'dv', 'WITH', 'dv.article = a')
-            ->leftJoin('dv.marque', 'm')
-            ->leftJoin('dv.couleurPrincipale', 'co')
-            ->andWhere('a.titre LIKE :texte OR c.nom LIKE :texte OR m.nom LIKE :texte OR co.nom LIKE :texte')
-            ->setParameter('texte', '%'.addcslashes($texte, '%_').'%')
+        $motif = '%'.addcslashes(trim($texte), '%_').'%';
+
+        return $this->createQueryBuilder('a')
+            ->join('a.categorie', 'c')->addSelect('c')
+            ->leftJoin('App\Entity\DetailVetement', 'dv', 'WITH', 'dv.article = a')
+            ->leftJoin('App\Entity\DetailLivre', 'dl', 'WITH', 'dl.article = a')
+            ->leftJoin('App\Entity\DetailVinyle', 'dvi', 'WITH', 'dvi.article = a')
+            ->andWhere('a.logement = :logement')
+            ->andWhere('a.statut IN (:visibles)')
+            ->andWhere('a.titre LIKE :motif OR c.nom LIKE :motif OR dv.marque LIKE :motif OR dv.couleur LIKE :motif OR dl.auteur LIKE :motif OR dvi.artiste LIKE :motif')
+            ->setParameter('logement', $logement)
+            ->setParameter('visibles', self::VISIBLES_DANS_LOGEMENT)
+            ->setParameter('motif', $motif)
             ->orderBy('a.titre', 'ASC')
             ->setMaxResults($limite)
             ->getQuery()
@@ -104,57 +111,63 @@ class ArticleRepository extends ServiceEntityRepository
     }
 
     /**
-     * Vêtements et accessoires que le générateur peut proposer : ceux du membre dans ce logement, disponibles,
-     * non personnels, et dont la catégorie a une zone de tenue (haut, bas, chaussures…).
-     *
-     * @return list<Article>
+     * Collection d'un profil : ses articles rangés et non privés.
      */
-    public function findPourTenue(Logement $logement, Utilisateur $membre): array
+    public function requeteCollection(Utilisateur $membre, ?int $categorieId = null): QueryBuilder
+    {
+        $requete = $this->createQueryBuilder('a')
+            ->join('a.categorie', 'c')->addSelect('c')
+            ->andWhere('a.proprietaire = :membre')
+            ->andWhere('a.statut = :range')
+            ->andWhere('a.estPrive = false')
+            ->setParameter('membre', $membre)
+            ->setParameter('range', StatutArticle::RANGE)
+            ->orderBy('a.createdAt', 'DESC')
+            ->addOrderBy('a.id', 'DESC');
+        if (null !== $categorieId) {
+            $requete->andWhere('a.categorie = :categorie')->setParameter('categorie', $categorieId);
+        }
+
+        return $requete;
+    }
+
+    /**
+     * Fil « Nouveaux articles » : Collection des comptes suivis, du plus récent au plus ancien.
+     */
+    public function requeteFil(Utilisateur $membre): QueryBuilder
     {
         return $this->createQueryBuilder('a')
             ->join('a.categorie', 'c')->addSelect('c')
-            ->leftJoin('a.etiquettes', 'e')->addSelect('e')
-            ->andWhere('a.logement = :logement')
-            ->andWhere('a.proprietaire = :membre')
-            ->andWhere('a.estPersonnel = false')
-            ->andWhere('a.statut = :disponible')
-            ->andWhere('c.zoneTenue IS NOT NULL')
-            ->setParameter('logement', $logement)
+            ->join('a.proprietaire', 'p')->addSelect('p')
+            ->join(Abonnement::class, 'ab', 'WITH', 'ab.suivi = p AND ab.abonne = :membre AND ab.statut = :accepte')
+            ->andWhere('a.statut = :range')
+            ->andWhere('a.estPrive = false')
+            ->andWhere('p.statut = :actif')
             ->setParameter('membre', $membre)
-            ->setParameter('disponible', StatutArticle::DISPONIBLE)
-            ->getQuery()
-            ->getResult();
+            ->setParameter('accepte', StatutAbonnement::ACCEPTE)
+            ->setParameter('range', StatutArticle::RANGE)
+            ->setParameter('actif', StatutCompte::ACTIF)
+            ->orderBy('a.createdAt', 'DESC')
+            ->addOrderBy('a.id', 'DESC');
     }
 
     /**
-     * Articles montrés sur le profil d'un membre : ceux qu'il a ajoutés, hors articles personnels et vendus.
-     */
-    private function duProfil(Utilisateur $membre): QueryBuilder
-    {
-        return $this->createQueryBuilder('a')
-            ->andWhere('a.proprietaire = :membre')
-            ->andWhere('a.estPersonnel = false')
-            ->andWhere('a.statut != :vendu')
-            ->setParameter('membre', $membre)
-            ->setParameter('vendu', StatutArticle::VENDU);
-    }
-
-    /**
+     * Articles qui peuvent entrer dans un look : vêtements et accessoires rangés et non privés du membre.
+     *
      * @return list<Article>
      */
-    public function findDuProfil(Utilisateur $membre): array
+    public function pourGenerateur(Utilisateur $membre): array
     {
-        return $this->duProfil($membre)
-            ->orderBy('a.createdAt', 'DESC')
+        return $this->createQueryBuilder('a')
+            ->join('a.categorie', 'c')->addSelect('c')
+            ->andWhere('a.proprietaire = :membre')
+            ->andWhere('a.statut = :range')
+            ->andWhere('a.estPrive = false')
+            ->andWhere('c.famille IN (:familles)')
+            ->setParameter('membre', $membre)
+            ->setParameter('range', StatutArticle::RANGE)
+            ->setParameter('familles', [FamilleCategorie::VETEMENT, FamilleCategorie::ACCESSOIRE])
             ->getQuery()
             ->getResult();
-    }
-
-    public function compterDuProfil(Utilisateur $membre): int
-    {
-        return (int) $this->duProfil($membre)
-            ->select('COUNT(a.id)')
-            ->getQuery()
-            ->getSingleScalarResult();
     }
 }
