@@ -2,9 +2,12 @@
 
 namespace App\Repository;
 
+use App\Entity\Article;
 use App\Entity\Commentaire;
-use App\Entity\Tenue;
+use App\Entity\Look;
+use App\Entity\Utilisateur;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
+use Doctrine\ORM\QueryBuilder;
 use Doctrine\Persistence\ManagerRegistry;
 
 /**
@@ -18,33 +21,33 @@ class CommentaireRepository extends ServiceEntityRepository
     }
 
     /**
-     * Nombre de commentaires de chaque tenue et le plus récent (aperçu sous la tenue dans le fil).
-     *
-     * @param list<Tenue> $tenues
-     *
-     * @return array<int, array{nombre: int, dernier: Commentaire}> par identifiant de tenue
+     * Commentaires d'un look ou d'un article, du plus ancien au plus récent.
      */
-    public function resumerTenues(array $tenues): array
+    public function requeteDe(Article|Look $cible): QueryBuilder
     {
-        if ([] === $tenues) {
-            return [];
-        }
-
-        $commentaires = $this->createQueryBuilder('c')
+        return $this->createQueryBuilder('c')
             ->join('c.auteur', 'a')->addSelect('a')
-            ->andWhere('c.tenue IN (:tenues)')
-            ->setParameter('tenues', $tenues)
+            ->andWhere($cible instanceof Article ? 'c.article = :cible' : 'c.look = :cible')
+            ->setParameter('cible', $cible)
             ->orderBy('c.createdAt', 'ASC')
-            ->addOrderBy('c.id', 'ASC')
+            ->addOrderBy('c.id', 'ASC');
+    }
+
+    /**
+     * Commentaires écrits par un membre (inspection d'un compte par l'administrateur).
+     *
+     * @return list<Commentaire>
+     */
+    public function ecritsPar(Utilisateur $auteur, int $limite = 50): array
+    {
+        return $this->createQueryBuilder('c')
+            ->leftJoin('c.article', 'ar')->addSelect('ar')
+            ->leftJoin('c.look', 'l')->addSelect('l')
+            ->andWhere('c.auteur = :auteur')
+            ->setParameter('auteur', $auteur)
+            ->orderBy('c.createdAt', 'DESC')
+            ->setMaxResults($limite)
             ->getQuery()
             ->getResult();
-
-        $resume = [];
-        foreach ($commentaires as $commentaire) {
-            $id = $commentaire->getTenue()->getId();
-            $resume[$id] = ['nombre' => ($resume[$id]['nombre'] ?? 0) + 1, 'dernier' => $commentaire];
-        }
-
-        return $resume;
     }
 }
