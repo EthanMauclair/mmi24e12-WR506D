@@ -801,6 +801,8 @@
       "CONTENU_SUPPRIME_AUTEUR_BLOQUE": "The content is deleted and its author blocked."
     },
     "inspection": {
+      "abonnements": "Following",
+      "abonnes": "Followers",
       "annonces": "Listings",
       "aucunCommentaire": "No comments written.",
       "aucunSignalement": "No reports.",

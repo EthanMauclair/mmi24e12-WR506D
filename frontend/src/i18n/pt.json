@@ -801,6 +801,8 @@
       "CONTENU_SUPPRIME_AUTEUR_BLOQUE": "O conteúdo é eliminado e o autor bloqueado."
     },
     "inspection": {
+      "abonnements": "A seguir",
+      "abonnes": "Seguidores",
       "annonces": "Anúncios",
       "aucunCommentaire": "Nenhum comentário escrito.",
       "aucunSignalement": "Nenhuma denúncia.",

@@ -81,8 +81,8 @@ onMounted(charger)
         <dl class="details">
           <div><dt>{{ t('admin.inspection.derniereConnexion') }}</dt><dd>{{ date(compte.derniereConnexionAt) }}</dd></div>
           <div><dt>{{ t('admin.inspection.compte') }}</dt><dd>{{ t(compte.estPrive ? 'parametres.prive' : 'parametres.public') }}{{ compte.estMineur ? ` · ${t('membres.role.MINEUR')}` : '' }}</dd></div>
-          <div><dt>{{ t('profil.abonnes', compte.nbAbonnes) }}</dt><dd>{{ compte.nbAbonnes }}</dd></div>
-          <div><dt>{{ t('profil.abonnements', compte.nbAbonnements) }}</dt><dd>{{ compte.nbAbonnements }}</dd></div>
+          <div><dt>{{ t('admin.inspection.abonnes') }}</dt><dd>{{ compte.nbAbonnes }}</dd></div>
+          <div><dt>{{ t('admin.inspection.abonnements') }}</dt><dd>{{ compte.nbAbonnements }}</dd></div>
           <div><dt>{{ t('admin.inspection.reservationsAnnulees') }}</dt><dd>{{ compte.reservationsAnnulees }}</dd></div>
         </dl>
       </section>

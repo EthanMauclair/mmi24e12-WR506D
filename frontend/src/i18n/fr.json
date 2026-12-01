@@ -801,6 +801,8 @@
       "CONTENU_SUPPRIME_AUTEUR_BLOQUE": "Le contenu est supprimé et son auteur bloqué."
     },
     "inspection": {
+      "abonnements": "Abonnements",
+      "abonnes": "Abonnés",
       "annonces": "Annonces",
       "aucunCommentaire": "Aucun commentaire écrit.",
       "aucunSignalement": "Aucun signalement.",
