@@ -1,57 +1,84 @@
 <script setup>
-import { estCouleurClaire, fondVignette } from '@/utils/couleurs'
+import { computed } from 'vue'
+import { RouterLink } from 'vue-router'
+import BadgeStatut from '@/components/BadgeStatut.vue'
+import Icone from '@/components/Icone.vue'
+import Miniature from '@/components/Miniature.vue'
 
-/**
- * Vignette d'un article : sa photo, ou à défaut sa couleur principale avec une icône.
- * La taille vient du parent (classe ou style) ; « carree » impose un format carré.
- */
-defineProps({
-  photo: { type: String, default: null },
-  couleur: { type: String, default: null },
-  carree: { type: Boolean, default: false },
-  icone: { type: Number, default: 40 },
+// Ligne d'article (maquette 08) : miniature, nom, catégorie et badges, chevron
+const props = defineProps({
+  article: { type: Object, required: true },
+  to: { type: [Object, String], default: null },
+  // Texte à la place de la catégorie (ex. emplacement, prix)
+  detail: { type: String, default: null },
+  sansBadges: { type: Boolean, default: false },
 })
+
+const cible = computed(() => props.to ?? { name: 'article', params: { id: props.article.id } })
 </script>
 
 <template>
-  <span
-    class="vignette"
-    :class="{ 'vignette--carree': carree, 'vignette--claire': estCouleurClaire(couleur) }"
-    :style="{ background: photo ? 'var(--couleur-pastel-sable)' : fondVignette(couleur) }"
-  >
-    <img v-if="photo" :src="photo" alt="" class="vignette__photo" loading="lazy" />
-    <svg v-else :width="icone" :height="icone" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.38 3.46 16 2a4 4 0 0 1-8 0L3.62 3.46a2 2 0 0 0-1.34 2.23l.58 3.47a1 1 0 0 0 .99.84H6v10c0 1.1.9 2 2 2h8a2 2 0 0 0 2-2V10h2.15a1 1 0 0 0 .99-.84l.58-3.47a2 2 0 0 0-1.34-2.23z" /></svg>
-    <slot />
-  </span>
+  <RouterLink :to="cible" class="vignette">
+    <Miniature :photo="props.article.photo" :famille="props.article.famille" :graine="props.article.id" :taille="64" :alt="''" />
+    <span class="vignette__textes">
+      <span class="vignette__titre">{{ props.article.titre }}</span>
+      <span class="vignette__detail">
+        {{ props.detail ?? props.article.categorie?.nom }}
+        <template v-if="!props.sansBadges">
+          <BadgeStatut v-if="props.article.estPrive" type="PRIVE" />
+          <BadgeStatut v-if="props.article.statut === 'EN_VENTE'" type="EN_VENTE" />
+          <BadgeStatut v-if="props.article.statut === 'PRETE'" type="PRETE" />
+        </template>
+        <slot name="badges" />
+      </span>
+    </span>
+    <slot name="fin">
+      <Icone nom="chevron" class="vignette__chevron" />
+    </slot>
+  </RouterLink>
 </template>
 
 <style scoped>
 .vignette {
-  position: relative;
-  flex-shrink: 0;
-  box-sizing: border-box;
   display: flex;
   align-items: center;
-  justify-content: center;
-  overflow: hidden;
-  border-radius: 10px;
-  color: var(--couleur-photo-icone);
+  gap: 12px;
+  min-height: 84px;
+  padding: 10px;
+  background: var(--surface);
+  border: 1px solid var(--separateur);
+  border-radius: 14px;
+  color: var(--texte);
+  text-decoration: none;
 }
 
-.vignette--carree {
-  aspect-ratio: 1 / 1;
+.vignette:hover {
+  border-color: var(--bordure-champ);
 }
 
-.vignette--claire {
-  border: 1.5px solid var(--couleur-bordure);
-  color: var(--couleur-photo-icone-sombre);
+.vignette__textes {
+  flex: 1;
+  min-width: 0;
 }
 
-.vignette__photo {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
+.vignette__titre {
+  display: block;
+  font: 600 16px/1.3 var(--police);
+  overflow-wrap: anywhere;
+}
+
+.vignette__detail {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 4px;
+  font-size: 14px;
+  line-height: 1.3;
+  color: var(--texte-secondaire);
+}
+
+.vignette__chevron {
+  color: var(--texte-secondaire);
 }
 </style>
