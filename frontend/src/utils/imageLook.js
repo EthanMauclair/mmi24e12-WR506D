@@ -1,13 +1,14 @@
-// Image d'une tenue au format portrait d'Instagram (1080 × 1350), dessinée dans un canvas :
-// les pièces de la tenue (photo, sinon leur couleur), son titre, le pseudo de son créateur.
+// Image d'un look au format portrait d'Instagram (1080 × 1350), dessinée dans un canvas :
+// les pièces du look (photo, sinon le fond pastel des maquettes), son titre, le pseudo de son créateur.
 
 const LARGEUR = 1080
 const HAUTEUR = 1350
 const MARGE = 60
 const ESPACE = 12
+const PASTELS = ['#E9DCE2', '#DDE5E1', '#EADFCF', '#DCE1EC', '#E6E1EE', '#EFE4D8']
 
 function couleur(nom) {
-  return getComputedStyle(document.documentElement).getPropertyValue(`--couleur-${nom}`).trim()
+  return getComputedStyle(document.documentElement).getPropertyValue(`--${nom}`).trim()
 }
 
 function chargerImage(source) {
@@ -27,10 +28,10 @@ function dessinerCouvrant(contexte, image, x, y, largeur, hauteur) {
 }
 
 /**
- * @param {object} tenue tenue renvoyée par l'API
+ * @param {object} tenue look renvoyé par l'API
  * @returns {Promise<Blob>} image PNG
  */
-export async function imageTenue(tenue) {
+export async function imageLook(tenue) {
   await document.fonts.ready
   const canvas = document.createElement('canvas')
   canvas.width = LARGEUR
@@ -56,7 +57,7 @@ export async function imageTenue(tenue) {
   contexte.clip()
   for (const [index, article] of pieces.entries()) {
     const [x, y, l, h] = zones[index]
-    contexte.fillStyle = article.couleur ?? couleur('vignette-grege')
+    contexte.fillStyle = PASTELS[Math.abs(article.id) % PASTELS.length]
     contexte.fillRect(MARGE + x, MARGE + y, l, h)
     const photo = article.photo ? await chargerImage(article.photo) : null
     if (photo) {
@@ -68,13 +69,13 @@ export async function imageTenue(tenue) {
   const police = getComputedStyle(document.body).fontFamily
   contexte.textBaseline = 'alphabetic'
   contexte.fillStyle = couleur('texte')
-  contexte.font = `800 60px ${police}`
+  contexte.font = `700 60px ${police}`
   contexte.fillText(tenue.titre, MARGE, MARGE + cote + 110, cote)
   contexte.fillStyle = couleur('texte-secondaire')
   contexte.font = `600 38px ${police}`
   contexte.fillText(`@${tenue.createur.pseudo}`, MARGE, MARGE + cote + 170, cote)
   contexte.fillStyle = couleur('primaire')
-  contexte.font = `800 38px ${police}`
+  contexte.font = `700 38px ${police}`
   contexte.textAlign = 'right'
   contexte.fillText('Penderie', LARGEUR - MARGE, MARGE + cote + 170)
 
