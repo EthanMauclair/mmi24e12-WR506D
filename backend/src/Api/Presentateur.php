@@ -287,7 +287,7 @@ final class Presentateur
             'estPrive' => $article->isEstPrive(),
             'statut' => $article->getStatut()->value,
             'modeAjout' => $article->getModeAjout()->value,
-            'photos' => array_map(static fn ($photo) => $photo->getChemin(), $article->getPhotos()->getValues()),
+            'photos' => array_map(static fn ($photo) => ['id' => $photo->getId(), 'chemin' => $photo->getChemin()], $article->getPhotos()->getValues()),
             'proprietaire' => $this->membre($article->getProprietaire()),
             'estAMoi' => $visiteur === $article->getProprietaire(),
             'emplacement' => $voitEmplacement ? $this->emplacement($article) : null,

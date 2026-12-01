@@ -4504,7 +4504,12 @@ components:
         photos:
           type: array
           items:
-            type: string
+            type: object
+            properties:
+              id:
+                type: integer
+              chemin:
+                type: string
         proprietaire:
           $ref: "#/components/schemas/Membre"
         estAMoi:
