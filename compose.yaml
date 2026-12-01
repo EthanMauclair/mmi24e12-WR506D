@@ -43,7 +43,7 @@ services:
   # Il redémarre toutes les heures pour libérer la mémoire, et après chaque arrêt.
   worker:
     build: ./docker/php
-    command: sh -c "until php bin/console doctrine:query:sql 'SELECT 1' >/dev/null 2>&1; do sleep 3; done; php bin/console messenger:consume async --time-limit=3600 --memory-limit=256M -vv"
+    command: sh -c "until php bin/console dbal:run-sql 'SELECT 1' >/dev/null 2>&1; do sleep 3; done; php bin/console messenger:consume async --time-limit=3600 --memory-limit=256M -vv"
     restart: unless-stopped
     environment:
       APP_ENV: dev
