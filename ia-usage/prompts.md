@@ -673,3 +673,31 @@ Réponse à la proposition de faire le suivi des prêts avant la place de march�
 - Back office : inspection des comptes, sanctions (bloquer, bannir, supprimer), listes fixes, signalements, journal
 - Fixtures de base et de démonstration reprises des maquettes ; traductions anglaises et portugaises ; backend/openapi.yaml, collection Postman et README réécrits
 - Vérifié par un test de bout en bout de l'API (209 vérifications)
+
+---
+
+## 2026-12-01 — Refonte des écrans selon les nouvelles maquettes (frontend)
+
+- **Outil** : Claude Code (Claude Opus 5.5)
+- **Branche** : `feature/refonte-ecrans`
+
+**Prompts :**
+
+> Lance l'étape 3
+
+> reprends l'étape 3
+
+**Résultat retenu :**
+- Socle refait d'après les maquettes : variables de couleurs et composants communs dans `main.css`, police Inter, cadre mobile (barre de 5 onglets avec le Scan au centre) et cadre ordinateur (barre latérale), cadre séparé pour le back office
+- Composants réutilisables : icônes reprises des maquettes, vignettes et tuiles d'article, badges de statut, filtre par catégorie, pagination, feuille (fenêtre du bas sur mobile), signalement, commentaires, carte de look et d'annonce
+- Écrans réécrits pour l'API v2 :
+  - accès et rattachement des mineurs ;
+  - logement, pièces, stockages, membres et invitations ;
+  - scan photo (suivi de la tâche) et code-barres, fiche, modification, prêt et vente d'un article ;
+  - fil, profil, abonnés, notifications, paramètres, tableau de bord ;
+  - marché, ventes, achats, messagerie, prêts ;
+  - générateur, mes looks, page d'un look ;
+  - back office (comptes et inspection, listes fixes, signalements, journal)
+- Deux ajouts à l'API pour les écrans : catégories présentes (filtre par catégorie) et identifiant des photos d'un article
+- Textes réécrits en français, anglais et portugais (mêmes clés dans les trois fichiers, vérifiées par un script) ; le caractère `@` échappé pour vue-i18n
+- Vérifié par le lint, le build et un parcours automatique des écrans dans Chrome à 390 et 1440 px (clés manquantes, erreurs JS, débordements)

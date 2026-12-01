@@ -1359,11 +1359,30 @@ paths:
     get:
       tags:
         - Articles
-      summary: "Liste fixe des catégories, avec la famille et les détails demandés"
+      summary: "Liste fixe des catégories ; ou celles présentes dans un logement, une Collection ou le marché (puces de filtre)"
       description: "**Qui :** Tout le monde."
       security:
         - {}
         - session: []
+      parameters:
+        - name: logement
+          in: query
+          required: false
+          description: "Catégories des articles visibles de ce logement (membre)"
+          schema:
+            type: integer
+        - name: profil
+          in: query
+          required: false
+          description: "Catégories de la Collection de ce profil"
+          schema:
+            type: string
+        - name: marche
+          in: query
+          required: false
+          description: "Catégories des annonces du marché"
+          schema:
+            type: boolean
       responses:
         "200":
           description: "Réussi"
@@ -1373,6 +1392,8 @@ paths:
                 type: array
                 items:
                   $ref: "#/components/schemas/Categorie"
+        "404":
+          $ref: "#/components/responses/E404"
   /articles:
     post:
       tags:
@@ -4483,7 +4504,12 @@ components:
         photos:
           type: array
           items:
-            type: string
+            type: object
+            properties:
+              id:
+                type: integer
+              chemin:
+                type: string
         proprietaire:
           $ref: "#/components/schemas/Membre"
         estAMoi:

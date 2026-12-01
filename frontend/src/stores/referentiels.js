@@ -1,53 +1,42 @@
 import { ref } from 'vue'
 import { defineStore } from 'pinia'
 import { api } from '@/services/api'
+import { langueCourante } from '@/i18n'
 
 /**
- * Catégories, couleurs, formats et états : chargés une fois, partagés par les formulaires d'article.
+ * Listes fixes (catégories, types de pièces et de stockages), chargées une fois par langue.
  */
 export const useReferentielsStore = defineStore('referentiels', () => {
   const categories = ref([])
-  const couleurs = ref([])
-  const formatsVinyle = ref([])
-  const etats = ref([])
+  const typesPieces = ref([])
+  const typesStockages = ref([])
+  let langueChargee = null
   let chargement = null
 
-  function charger() {
-    chargement ??= api('/referentiels')
-      .then((donnees) => {
-        categories.value = donnees.categories
-        couleurs.value = donnees.couleurs
-        formatsVinyle.value = donnees.formatsVinyle
-        etats.value = donnees.etats
-      })
-      .catch((erreur) => {
-        chargement = null
-        throw erreur
-      })
-    return chargement
-  }
-
-  /**
-   * Catégories regroupées par racine (Femmes, Hommes, Livres…), pour des <optgroup>.
-   */
-  function categoriesParRacine(familles = null) {
-    const groupes = new Map()
-    for (const categorie of categories.value) {
-      if (familles && !familles.includes(categorie.famille)) {
-        continue
-      }
-      const [racine, ...reste] = categorie.chemin.split(' › ')
-      if (!groupes.has(racine)) {
-        groupes.set(racine, [])
-      }
-      groupes.get(racine).push({ ...categorie, libelle: reste.join(' › ') || racine })
+  async function charger({ types = true } = {}) {
+    if (langueChargee === langueCourante() && (!types || typesPieces.value.length)) {
+      return
     }
-    return [...groupes].map(([racine, elements]) => ({ racine, elements }))
+    chargement ??= Promise.all([
+      api('/categories'),
+      types ? api('/types-pieces') : Promise.resolve([]),
+      types ? api('/types-stockages') : Promise.resolve([]),
+    ])
+      .then(([listeCategories, pieces, stockages]) => {
+        categories.value = listeCategories
+        typesPieces.value = pieces
+        typesStockages.value = stockages
+        langueChargee = langueCourante()
+      })
+      .finally(() => {
+        chargement = null
+      })
+    await chargement
   }
 
-  function famille(idCategorie) {
-    return categories.value.find((categorie) => categorie.id === idCategorie)?.famille ?? null
+  function categorie(id) {
+    return categories.value.find((c) => c.id === id) ?? null
   }
 
-  return { categories, couleurs, formatsVinyle, etats, charger, categoriesParRacine, famille }
+  return { categories, typesPieces, typesStockages, charger, categorie }
 })

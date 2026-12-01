@@ -1,42 +1,61 @@
 import { ref } from 'vue'
 import { defineStore } from 'pinia'
 import { api } from '@/services/api'
+import { changerLangue } from '@/i18n'
 
 /**
- * Utilisateur connecté. La session elle-même est un cookie géré par Symfony.
+ * Compte connecté (GET /api/moi). La session elle-même est un cookie géré par Symfony.
  */
 export const useSessionStore = defineStore('session', () => {
   const utilisateur = ref(null)
   const verifiee = ref(false)
+
+  function definir(moi) {
+    utilisateur.value = moi
+    verifiee.value = true
+    // L'interface suit la langue enregistrée sur le compte
+    if (moi?.langue) {
+      changerLangue(moi.langue)
+    }
+  }
 
   async function verifier() {
     if (verifiee.value) {
       return
     }
     try {
-      utilisateur.value = await api('/moi')
+      definir(await api('/moi'))
     } catch (erreur) {
       if (erreur.statut !== 401) {
         throw erreur
       }
-      utilisateur.value = null
+      definir(null)
     }
-    verifiee.value = true
+  }
+
+  /** Recharge le compte (compteurs de notifications, rattachement, logements…) */
+  async function rafraichir() {
+    try {
+      definir(await api('/moi'))
+    } catch {
+      // Sans conséquence : les compteurs seront mis à jour plus tard
+    }
   }
 
   async function connexion(email, motDePasse) {
-    utilisateur.value = await api('/connexion', { methode: 'POST', corps: { email, motDePasse } })
-    verifiee.value = true
+    definir(await api('/connexion', { methode: 'POST', corps: { email, motDePasse } }))
   }
 
   async function inscription(donnees) {
-    utilisateur.value = await api('/inscription', { methode: 'POST', corps: donnees })
-    verifiee.value = true
+    definir(await api('/inscription', { methode: 'POST', corps: donnees }))
   }
 
   async function deconnexion() {
-    await api('/deconnexion', { methode: 'POST' })
-    oublier()
+    try {
+      await api('/deconnexion', { methode: 'POST' })
+    } finally {
+      oublier()
+    }
   }
 
   function oublier() {
@@ -44,5 +63,5 @@ export const useSessionStore = defineStore('session', () => {
     verifiee.value = true
   }
 
-  return { utilisateur, verifier, connexion, inscription, deconnexion, oublier }
+  return { utilisateur, verifiee, definir, verifier, rafraichir, connexion, inscription, deconnexion, oublier }
 })

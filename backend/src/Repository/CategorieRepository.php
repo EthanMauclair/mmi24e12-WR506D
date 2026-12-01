@@ -43,6 +43,36 @@ class CategorieRepository extends ServiceEntityRepository
     }
 
     /**
+     * Catégories présentes dans une liste d'articles (puces de filtre des maquettes) :
+     * articles visibles d'un logement, Collection d'un membre, ou annonces du marché.
+     *
+     * @param array{logement?: int, collection?: int, marche?: bool} $contexte
+     *
+     * @return list<Categorie>
+     */
+    public function presentes(array $contexte): array
+    {
+        $requete = $this->createQueryBuilder('c')
+            ->distinct()
+            ->join('App\Entity\Article', 'a', 'WITH', 'a.categorie = c')
+            ->orderBy('c.nom', 'ASC');
+        if (isset($contexte['logement'])) {
+            $requete->andWhere('a.logement = :logement')->andWhere('a.statut IN (:visibles)')
+                ->setParameter('logement', $contexte['logement'])
+                ->setParameter('visibles', ArticleRepository::VISIBLES_DANS_LOGEMENT);
+        } elseif (isset($contexte['collection'])) {
+            $requete->andWhere('a.proprietaire = :membre')->andWhere('a.statut = :range')->andWhere('a.estPrive = false')
+                ->setParameter('membre', $contexte['collection'])
+                ->setParameter('range', \App\Enum\StatutArticle::RANGE);
+        } else {
+            $requete->join('App\Entity\Annonce', 'an', 'WITH', 'an.article = a')->andWhere('an.statut IN (:actives)')
+                ->setParameter('actives', AnnonceRepository::ACTIVES);
+        }
+
+        return $requete->getQuery()->getResult();
+    }
+
+    /**
      * Nombre d'articles par catégorie (back office).
      *
      * @return array<int, int>

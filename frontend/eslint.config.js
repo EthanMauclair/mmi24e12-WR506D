@@ -21,8 +21,25 @@ export default defineConfig([
     },
   },
 
+  {
+    // Fichiers de configuration exécutés par Node (process.env…)
+    files: ['*.config.js'],
+    languageOptions: {
+      globals: {
+        ...globals.node,
+      },
+    },
+  },
+
   js.configs.recommended,
   ...pluginVue.configs['flat/essential'],
+
+  {
+    // Les composants de base portent un seul mot français (Icone, Champ, Feuille…)
+    rules: {
+      'vue/multi-word-component-names': 'off',
+    },
+  },
 
   ...pluginOxlint.buildFromOxlintConfigFile('.oxlintrc.json'),
 
