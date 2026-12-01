@@ -16,6 +16,7 @@ const STYLES = {
   PRETE: { classe: 'badge--prete', icone: 'pret' },
   VENDU: { classe: '', icone: 'coche' },
   VENDUE: { classe: '', icone: 'coche' },
+  ACHETE: { classe: 'badge--vente', icone: 'coche' },
   RETARD: { classe: 'badge--retard', icone: 'alerte' },
   BROUILLON: { classe: '', icone: 'crayon' },
   PUBLIE: { classe: 'badge--vente', icone: 'publier' },
