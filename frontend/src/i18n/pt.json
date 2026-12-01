@@ -88,7 +88,7 @@
     "couleur": "Cor",
     "dateNaissance": "Data de nascimento",
     "email": "Endereço de e-mail",
-    "emailExemple": "nome@exemplo.pt",
+    "emailExemple": "nome{'@'}exemplo.pt",
     "logement": "Casa",
     "marque": "Marca",
     "matiere": "Material",
@@ -188,7 +188,7 @@
     ]
   },
   "rattachement": {
-    "accepte": "@{pseudo} aceitou o teu pedido de associação: já podes usar todas as funcionalidades.",
+    "accepte": "{'@'}{pseudo} aceitou o teu pedido de associação: já podes usar todas as funcionalidades.",
     "accepteTitre": "Associação aceite",
     "aide": "O adulto tem de ter já uma conta Penderie.",
     "annuler": "Cancelar o pedido",
@@ -228,7 +228,7 @@
     "etape3Texte": "Digitaliza-os e depois arruma-os.",
     "generer": "Gerar um conjunto",
     "genererTexte": "Looks feitos com os teus artigos",
-    "invitationRecue": "@{pseudo} convida-te para te juntares a “{logement}”",
+    "invitationRecue": "{'@'}{pseudo} convida-te para te juntares a “{logement}”",
     "invitationsEnAttente": "{n} convite ou pedido pendente | {n} convites ou pedidos pendentes",
     "membres": "Membros da casa: {n}",
     "mesLogements": "As minhas casas",
@@ -279,7 +279,7 @@
     "copier": "Copiar a ligação",
     "demandes": "Pedidos de adesão",
     "envoyer": "Enviar o convite",
-    "invitationEnvoyee": "Convite enviado a @{pseudo}.",
+    "invitationEnvoyee": "Convite enviado a {'@'}{pseudo}.",
     "inviter": "Convidar um membro",
     "lien": "Ligação de convite",
     "lienAide": "Qualquer pessoa com esta ligação pode pedir para se juntar à tua casa.",
@@ -453,7 +453,7 @@
   },
   "commentaires": {
     "ajouter": "Adicionar um comentário",
-    "amisSeulement": "Só os amigos de @{pseudo} podem comentar.",
+    "amisSeulement": "Só os amigos de {'@'}{pseudo} podem comentar.",
     "aucun": "Ainda não há comentários.",
     "publier": "Publicar o comentário",
     "signaler": "Denunciar este comentário",
@@ -616,7 +616,7 @@
     "achete": "Compraste este artigo.",
     "connecterPourReserver": "Inicia sessão para reservar",
     "contacter": "Enviar mensagem ao vendedor",
-    "contacterTitre": "Escrever a @{pseudo}",
+    "contacterTitre": "Escrever a {'@'}{pseudo}",
     "dejaReservee": "Este anúncio já está reservado. Volta a ficar disponível se a reserva for cancelada.",
     "dejaReserveeBouton": "Já reservado",
     "details": "Detalhes do artigo",
@@ -627,7 +627,7 @@
     "messageExemple": "Olá, o artigo ainda está disponível?",
     "mineur": "As contas de menores de 18 anos não podem reservar anúncios.",
     "prixFixe": "Preço fixo",
-    "reserveePar": "Reservado por @{pseudo}.",
+    "reserveePar": "Reservado por {'@'}{pseudo}.",
     "reserver": "Reservar",
     "retourMarche": "Voltar ao mercado",
     "signaler": "Denunciar este anúncio",
@@ -645,14 +645,14 @@
     "aucuneVente": "Ainda sem vendas",
     "historique": "Histórico de vendas",
     "marquerVendu": "Marcar como vendido",
-    "reservePar": "Reservado por @{pseudo} · {date}",
-    "venduA": "Vendido a @{pseudo} · {date}"
+    "reservePar": "Reservado por {'@'}{pseudo} · {date}",
+    "venduA": "Vendido a {'@'}{pseudo} · {date}"
   },
   "achats": {
-    "achete": "Vendedor: @{pseudo} · comprado a {date}",
+    "achete": "Vendedor: {'@'}{pseudo} · comprado a {date}",
     "aucun": "Ainda sem compras",
     "aucunTexte": "Os anúncios que reservas aparecem aqui.",
-    "reserve": "Vendedor: @{pseudo} · reservado a {date}"
+    "reserve": "Vendedor: {'@'}{pseudo} · reservado a {date}"
   },
   "conversations": {
     "aucune": "Nenhuma conversa",
@@ -771,10 +771,10 @@
       "bannir": "Banir",
       "bloquer": "Bloquear",
       "confirmer": {
-        "bannir": { "bouton": "Banir a conta", "texte": "A conta deixará de poder iniciar sessão ou ser criada novamente com o mesmo endereço de e-mail. A ação ficará registada no registo.", "titre": "Banir @{pseudo}?" },
-        "bloquer": { "bouton": "Bloquear a conta", "texte": "A conta deixará de poder iniciar sessão. Podes desbloqueá-la mais tarde. A ação ficará registada no registo.", "titre": "Bloquear @{pseudo}?" },
-        "debloquer": { "bouton": "Desbloquear a conta", "texte": "A conta voltará a poder iniciar sessão. A ação ficará registada no registo.", "titre": "Desbloquear @{pseudo}?" },
-        "supprimer": { "bouton": "Eliminar a conta", "texte": "A conta e todos os seus dados (artigos, looks, anúncios) serão apagados definitivamente. A ação ficará registada no registo.", "titre": "Eliminar @{pseudo}?" }
+        "bannir": { "bouton": "Banir a conta", "texte": "A conta deixará de poder iniciar sessão ou ser criada novamente com o mesmo endereço de e-mail. A ação ficará registada no registo.", "titre": "Banir {'@'}{pseudo}?" },
+        "bloquer": { "bouton": "Bloquear a conta", "texte": "A conta deixará de poder iniciar sessão. Podes desbloqueá-la mais tarde. A ação ficará registada no registo.", "titre": "Bloquear {'@'}{pseudo}?" },
+        "debloquer": { "bouton": "Desbloquear a conta", "texte": "A conta voltará a poder iniciar sessão. A ação ficará registada no registo.", "titre": "Desbloquear {'@'}{pseudo}?" },
+        "supprimer": { "bouton": "Eliminar a conta", "texte": "A conta e todos os seus dados (artigos, looks, anúncios) serão apagados definitivamente. A ação ficará registada no registo.", "titre": "Eliminar {'@'}{pseudo}?" }
       },
       "debloquer": "Desbloquear",
       "inscritLe": "Inscrito a {date}",
@@ -880,7 +880,7 @@
       "compteSupprime": "Conta eliminada",
       "confirmer": "Confirmar a decisão",
       "contenu": "Conteúdo denunciado",
-      "decide": "Decisão: {decision}, por @{admin} {quand}.",
+      "decide": "Decisão: {decision}, por {'@'}{admin} {quand}.",
       "decision": "Decisão",
       "filtre": "Filtrar por tipo",
       "inspecter": "Inspecionar a conta",

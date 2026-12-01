@@ -88,7 +88,7 @@
     "couleur": "Colour",
     "dateNaissance": "Date of birth",
     "email": "Email address",
-    "emailExemple": "name@example.com",
+    "emailExemple": "name{'@'}example.com",
     "logement": "Home",
     "marque": "Brand",
     "matiere": "Material",
@@ -188,7 +188,7 @@
     ]
   },
   "rattachement": {
-    "accepte": "@{pseudo} accepted your link request: you can now use every feature.",
+    "accepte": "{'@'}{pseudo} accepted your link request: you can now use every feature.",
     "accepteTitre": "Link accepted",
     "aide": "The adult must already have a Penderie account.",
     "annuler": "Cancel the request",
@@ -228,7 +228,7 @@
     "etape3Texte": "Scan them, then put them away.",
     "generer": "Generate an outfit",
     "genererTexte": "Looks made with your items",
-    "invitationRecue": "@{pseudo} invites you to join “{logement}”",
+    "invitationRecue": "{'@'}{pseudo} invites you to join “{logement}”",
     "invitationsEnAttente": "{n} pending invitation or request | {n} pending invitations or requests",
     "membres": "Home members: {n}",
     "mesLogements": "My homes",
@@ -279,7 +279,7 @@
     "copier": "Copy the link",
     "demandes": "Requests to join",
     "envoyer": "Send the invitation",
-    "invitationEnvoyee": "Invitation sent to @{pseudo}.",
+    "invitationEnvoyee": "Invitation sent to {'@'}{pseudo}.",
     "inviter": "Invite a member",
     "lien": "Invitation link",
     "lienAide": "Anyone with this link can ask to join your home.",
@@ -453,7 +453,7 @@
   },
   "commentaires": {
     "ajouter": "Add a comment",
-    "amisSeulement": "Only @{pseudo}'s friends can comment.",
+    "amisSeulement": "Only {'@'}{pseudo}'s friends can comment.",
     "aucun": "No comments yet.",
     "publier": "Post the comment",
     "signaler": "Report this comment",
@@ -616,7 +616,7 @@
     "achete": "You bought this item.",
     "connecterPourReserver": "Log in to reserve",
     "contacter": "Message the seller",
-    "contacterTitre": "Write to @{pseudo}",
+    "contacterTitre": "Write to {'@'}{pseudo}",
     "dejaReservee": "This listing is already reserved. It will become available again if the reservation is cancelled.",
     "dejaReserveeBouton": "Already reserved",
     "details": "Item details",
@@ -627,7 +627,7 @@
     "messageExemple": "Hello, is the item still available?",
     "mineur": "Accounts under 18 can't reserve listings.",
     "prixFixe": "Fixed price",
-    "reserveePar": "Reserved by @{pseudo}.",
+    "reserveePar": "Reserved by {'@'}{pseudo}.",
     "reserver": "Reserve",
     "retourMarche": "Back to the market",
     "signaler": "Report this listing",
@@ -645,14 +645,14 @@
     "aucuneVente": "No sales yet",
     "historique": "Sales history",
     "marquerVendu": "Mark as sold",
-    "reservePar": "Reserved by @{pseudo} · {date}",
-    "venduA": "Sold to @{pseudo} · {date}"
+    "reservePar": "Reserved by {'@'}{pseudo} · {date}",
+    "venduA": "Sold to {'@'}{pseudo} · {date}"
   },
   "achats": {
-    "achete": "Seller: @{pseudo} · bought on {date}",
+    "achete": "Seller: {'@'}{pseudo} · bought on {date}",
     "aucun": "No purchases yet",
     "aucunTexte": "The listings you reserve appear here.",
-    "reserve": "Seller: @{pseudo} · reserved on {date}"
+    "reserve": "Seller: {'@'}{pseudo} · reserved on {date}"
   },
   "conversations": {
     "aucune": "No conversations",
@@ -771,10 +771,10 @@
       "bannir": "Ban",
       "bloquer": "Block",
       "confirmer": {
-        "bannir": { "bouton": "Ban the account", "texte": "The account will no longer be able to log in or be created again with the same email address. The action will be recorded in the log.", "titre": "Ban @{pseudo}?" },
-        "bloquer": { "bouton": "Block the account", "texte": "The account will no longer be able to log in. You can unblock it later. The action will be recorded in the log.", "titre": "Block @{pseudo}?" },
-        "debloquer": { "bouton": "Unblock the account", "texte": "The account will be able to log in again. The action will be recorded in the log.", "titre": "Unblock @{pseudo}?" },
-        "supprimer": { "bouton": "Delete the account", "texte": "The account and all its data (items, looks, listings) will be permanently erased. The action will be recorded in the log.", "titre": "Delete @{pseudo}?" }
+        "bannir": { "bouton": "Ban the account", "texte": "The account will no longer be able to log in or be created again with the same email address. The action will be recorded in the log.", "titre": "Ban {'@'}{pseudo}?" },
+        "bloquer": { "bouton": "Block the account", "texte": "The account will no longer be able to log in. You can unblock it later. The action will be recorded in the log.", "titre": "Block {'@'}{pseudo}?" },
+        "debloquer": { "bouton": "Unblock the account", "texte": "The account will be able to log in again. The action will be recorded in the log.", "titre": "Unblock {'@'}{pseudo}?" },
+        "supprimer": { "bouton": "Delete the account", "texte": "The account and all its data (items, looks, listings) will be permanently erased. The action will be recorded in the log.", "titre": "Delete {'@'}{pseudo}?" }
       },
       "debloquer": "Unblock",
       "inscritLe": "Joined on {date}",
@@ -880,7 +880,7 @@
       "compteSupprime": "Deleted account",
       "confirmer": "Confirm the decision",
       "contenu": "Reported content",
-      "decide": "Decision: {decision}, by @{admin} {quand}.",
+      "decide": "Decision: {decision}, by {'@'}{admin} {quand}.",
       "decision": "Decision",
       "filtre": "Filter by type",
       "inspecter": "Inspect the account",

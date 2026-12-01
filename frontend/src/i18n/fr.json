@@ -88,7 +88,7 @@
     "couleur": "Couleur",
     "dateNaissance": "Date de naissance",
     "email": "Adresse e-mail",
-    "emailExemple": "prenom@exemple.fr",
+    "emailExemple": "prenom{'@'}exemple.fr",
     "logement": "Logement",
     "marque": "Marque",
     "matiere": "Matière",
@@ -188,7 +188,7 @@
     ]
   },
   "rattachement": {
-    "accepte": "@{pseudo} a accepté ton rattachement : tu peux utiliser toutes les fonctions.",
+    "accepte": "{'@'}{pseudo} a accepté ton rattachement : tu peux utiliser toutes les fonctions.",
     "accepteTitre": "Rattachement accepté",
     "aide": "L'adulte doit déjà avoir un compte Penderie.",
     "annuler": "Annuler la demande",
@@ -228,7 +228,7 @@
     "etape3Texte": "Scanne-les, puis place-les.",
     "generer": "Générer une tenue",
     "genererTexte": "Des looks composés avec tes articles",
-    "invitationRecue": "@{pseudo} t'invite à rejoindre « {logement} »",
+    "invitationRecue": "{'@'}{pseudo} t'invite à rejoindre « {logement} »",
     "invitationsEnAttente": "{n} invitation ou demande en attente | {n} invitations ou demandes en attente",
     "membres": "Membres du logement : {n}",
     "mesLogements": "Mes logements",
@@ -279,7 +279,7 @@
     "copier": "Copier le lien",
     "demandes": "Demandes pour rejoindre",
     "envoyer": "Envoyer l'invitation",
-    "invitationEnvoyee": "Invitation envoyée à @{pseudo}.",
+    "invitationEnvoyee": "Invitation envoyée à {'@'}{pseudo}.",
     "inviter": "Inviter un membre",
     "lien": "Lien d'invitation",
     "lienAide": "Toute personne ayant ce lien peut demander à rejoindre ton logement.",
@@ -453,7 +453,7 @@
   },
   "commentaires": {
     "ajouter": "Ajouter un commentaire",
-    "amisSeulement": "Seuls les amis de @{pseudo} peuvent commenter.",
+    "amisSeulement": "Seuls les amis de {'@'}{pseudo} peuvent commenter.",
     "aucun": "Aucun commentaire pour l'instant.",
     "publier": "Publier le commentaire",
     "signaler": "Signaler ce commentaire",
@@ -616,7 +616,7 @@
     "achete": "Tu as acheté cet article.",
     "connecterPourReserver": "Se connecter pour réserver",
     "contacter": "Écrire au vendeur",
-    "contacterTitre": "Écrire à @{pseudo}",
+    "contacterTitre": "Écrire à {'@'}{pseudo}",
     "dejaReservee": "Cette annonce est déjà réservée. Elle redeviendra disponible si la réservation est annulée.",
     "dejaReserveeBouton": "Déjà réservée",
     "details": "Détails de l'article",
@@ -627,7 +627,7 @@
     "messageExemple": "Bonjour, l'article est-il toujours disponible ?",
     "mineur": "Les comptes de moins de 18 ans ne peuvent pas réserver d'annonce.",
     "prixFixe": "Prix fixe",
-    "reserveePar": "Réservée par @{pseudo}.",
+    "reserveePar": "Réservée par {'@'}{pseudo}.",
     "reserver": "Réserver",
     "retourMarche": "Retour au marché",
     "signaler": "Signaler cette annonce",
@@ -645,14 +645,14 @@
     "aucuneVente": "Aucune vente pour l'instant",
     "historique": "Historique des ventes",
     "marquerVendu": "Marquer comme vendu",
-    "reservePar": "Réservé par @{pseudo} · {date}",
-    "venduA": "Vendu à @{pseudo} · {date}"
+    "reservePar": "Réservé par {'@'}{pseudo} · {date}",
+    "venduA": "Vendu à {'@'}{pseudo} · {date}"
   },
   "achats": {
-    "achete": "Vendeur : @{pseudo} · acheté le {date}",
+    "achete": "Vendeur : {'@'}{pseudo} · acheté le {date}",
     "aucun": "Aucun achat pour l'instant",
     "aucunTexte": "Les annonces que tu réserves apparaissent ici.",
-    "reserve": "Vendeur : @{pseudo} · réservé le {date}"
+    "reserve": "Vendeur : {'@'}{pseudo} · réservé le {date}"
   },
   "conversations": {
     "aucune": "Aucune conversation",
@@ -771,10 +771,10 @@
       "bannir": "Bannir",
       "bloquer": "Bloquer",
       "confirmer": {
-        "bannir": { "bouton": "Bannir le compte", "texte": "Le compte ne pourra plus se connecter ni être recréé avec la même adresse e-mail. L'action sera inscrite au journal.", "titre": "Bannir @{pseudo} ?" },
-        "bloquer": { "bouton": "Bloquer le compte", "texte": "Le compte ne pourra plus se connecter. Tu pourras le débloquer plus tard. L'action sera inscrite au journal.", "titre": "Bloquer @{pseudo} ?" },
-        "debloquer": { "bouton": "Débloquer le compte", "texte": "Le compte pourra de nouveau se connecter. L'action sera inscrite au journal.", "titre": "Débloquer @{pseudo} ?" },
-        "supprimer": { "bouton": "Supprimer le compte", "texte": "Le compte et toutes ses données (articles, looks, annonces) seront effacés définitivement. L'action sera inscrite au journal.", "titre": "Supprimer @{pseudo} ?" }
+        "bannir": { "bouton": "Bannir le compte", "texte": "Le compte ne pourra plus se connecter ni être recréé avec la même adresse e-mail. L'action sera inscrite au journal.", "titre": "Bannir {'@'}{pseudo} ?" },
+        "bloquer": { "bouton": "Bloquer le compte", "texte": "Le compte ne pourra plus se connecter. Tu pourras le débloquer plus tard. L'action sera inscrite au journal.", "titre": "Bloquer {'@'}{pseudo} ?" },
+        "debloquer": { "bouton": "Débloquer le compte", "texte": "Le compte pourra de nouveau se connecter. L'action sera inscrite au journal.", "titre": "Débloquer {'@'}{pseudo} ?" },
+        "supprimer": { "bouton": "Supprimer le compte", "texte": "Le compte et toutes ses données (articles, looks, annonces) seront effacés définitivement. L'action sera inscrite au journal.", "titre": "Supprimer {'@'}{pseudo} ?" }
       },
       "debloquer": "Débloquer",
       "inscritLe": "Inscrit le {date}",
@@ -880,7 +880,7 @@
       "compteSupprime": "Compte supprimé",
       "confirmer": "Confirmer la décision",
       "contenu": "Contenu signalé",
-      "decide": "Décision : {decision}, par @{admin} {quand}.",
+      "decide": "Décision : {decision}, par {'@'}{admin} {quand}.",
       "decision": "Décision",
       "filtre": "Filtrer par type",
       "inspecter": "Inspecter le compte",
