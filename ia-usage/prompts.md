@@ -667,3 +667,9 @@ Réponse à la proposition de faire le suivi des prêts avant la place de march�
 **Décisions prises avec l'IA (questions posées avant de coder) :** base repartie de zéro ; session par cookie plutôt que jeton ; contrôleurs écrits à la main et `openapi.yaml` rédigé ; messagerie et j'aime conservés ; un seul rôle administrateur ; scan photo en arrière-plan (Symfony Messenger) ; pièces et stockages typés avec nom libre ; article privé visible par les membres du logement ; e-mail de mot de passe oublié capté par Mailpit ; ville du générateur par géolocalisation ou saisie ; signalements avec inspection du compte signalé ; catégories en liste simple avec zone de tenue et climat ; détails d'article en texte libre ; date de retour de prêt facultative ; photo et bio de profil conservées.
 
 **Résultat retenu :**
+- Modèle de données v2 : 28 entités (logement sans propriétaire, invitations, rattachement des mineurs, pièces et stockages typés, tâches de scan, looks, notifications, signalements, journal de l'administrateur, réinitialisation du mot de passe), une migration unique avec ses contraintes CHECK
+- API réécrite selon le contrat : 132 routes, règle du 404 pour ce qu'on ne doit pas voir, pagination par 20, erreurs JSON traduites
+- Scan photo en arrière-plan avec Symfony Messenger (conteneur worker), e-mails de mot de passe oublié captés par Mailpit
+- Back office : inspection des comptes, sanctions (bloquer, bannir, supprimer), listes fixes, signalements, journal
+- Fixtures de base et de démonstration reprises des maquettes ; traductions anglaises et portugaises ; backend/openapi.yaml, collection Postman et README réécrits
+- Vérifié par un test de bout en bout de l'API (209 vérifications)
