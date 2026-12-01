@@ -6,12 +6,9 @@ use App\Repository\PieceRepository;
 use Doctrine\Common\Collections\ArrayCollection;
 use Doctrine\Common\Collections\Collection;
 use Doctrine\ORM\Mapping as ORM;
-use Symfony\Bridge\Doctrine\Validator\Constraints\UniqueEntity;
 use Symfony\Component\Validator\Constraints as Assert;
 
 #[ORM\Entity(repositoryClass: PieceRepository::class)]
-#[ORM\UniqueConstraint(name: 'uniq_piece_logement_nom', columns: ['logement_id', 'nom'])]
-#[UniqueEntity(fields: ['logement', 'nom'], errorPath: 'nom', message: 'Une pièce porte déjà ce nom dans ce logement.')]
 class Piece
 {
     #[ORM\Id]
@@ -21,24 +18,38 @@ class Piece
 
     #[ORM\ManyToOne(inversedBy: 'pieces')]
     #[ORM\JoinColumn(nullable: false, onDelete: 'CASCADE')]
-    #[Assert\NotNull]
     private ?Logement $logement = null;
 
-    #[ORM\Column(length: 50)]
-    #[Assert\NotBlank]
+    #[ORM\ManyToOne]
+    #[ORM\JoinColumn(nullable: false, onDelete: 'RESTRICT')]
+    #[Assert\NotNull(message: 'Choisis un type de pièce.')]
+    private ?TypePiece $type = null;
+
+    /** Facultatif : sans nom, on affiche celui du type */
+    #[ORM\Column(length: 50, nullable: true)]
     #[Assert\Length(max: 50)]
     private ?string $nom = null;
+
+    #[ORM\Column]
+    private \DateTimeImmutable $createdAt;
 
     /**
      * @var Collection<int, Stockage>
      */
     #[ORM\OneToMany(targetEntity: Stockage::class, mappedBy: 'piece', cascade: ['persist'], orphanRemoval: true)]
-    #[ORM\OrderBy(['id' => 'ASC'])]
+    #[ORM\OrderBy(['createdAt' => 'ASC', 'id' => 'ASC'])]
     private Collection $stockages;
 
     public function __construct()
     {
+        $this->createdAt = new \DateTimeImmutable();
         $this->stockages = new ArrayCollection();
+    }
+
+    /** Nom affiché : le nom libre, sinon celui du type */
+    public function getNomAffiche(): string
+    {
+        return $this->nom ?? (string) $this->type?->getNom();
     }
 
     public function getId(): ?int
@@ -58,16 +69,34 @@ class Piece
         return $this;
     }
 
+    public function getType(): ?TypePiece
+    {
+        return $this->type;
+    }
+
+    public function setType(?TypePiece $type): static
+    {
+        $this->type = $type;
+
+        return $this;
+    }
+
     public function getNom(): ?string
     {
         return $this->nom;
     }
 
-    public function setNom(string $nom): static
+    public function setNom(?string $nom): static
     {
-        $this->nom = $nom;
+        $nom = null === $nom ? null : trim($nom);
+        $this->nom = '' === $nom ? null : $nom;
 
         return $this;
+    }
+
+    public function getCreatedAt(): \DateTimeImmutable
+    {
+        return $this->createdAt;
     }
 
     /**
@@ -84,13 +113,6 @@ class Piece
             $this->stockages->add($stockage);
             $stockage->setPiece($this);
         }
-
-        return $this;
-    }
-
-    public function removeStockage(Stockage $stockage): static
-    {
-        $this->stockages->removeElement($stockage);
 
         return $this;
     }

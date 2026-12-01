@@ -11,6 +11,9 @@ enum ZoneTenue: string
     case CHAUSSURES = 'CHAUSSURES';
     case ACCESSOIRE = 'ACCESSOIRE';
 
+    /**
+     * Libellé français, qui sert de clé de traduction (translations/referentiels.*.yaml).
+     */
     public function label(): string
     {
         return match ($this) {
@@ -21,5 +24,13 @@ enum ZoneTenue: string
             self::CHAUSSURES        => 'Chaussures',
             self::ACCESSOIRE        => 'Accessoire',
         };
+    }
+
+    /**
+     * @return list<string>
+     */
+    public static function valeurs(): array
+    {
+        return array_map(static fn (self $cas) => $cas->value, self::cases());
     }
 }
