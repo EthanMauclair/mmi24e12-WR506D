@@ -2,141 +2,163 @@
 
 namespace App\Controller;
 
-use App\Entity\Utilisateur;
+use App\Api\Presentateur;
+use App\Entity\TacheScan;
 use App\Enum\FamilleCategorie;
+use App\Message\AnalyserScan;
 use App\Repository\CategorieRepository;
-use App\Repository\CouleurRepository;
+use App\Repository\TacheScanRepository;
 use App\Service\CodeBarres\BaseInjoignableException;
 use App\Service\CodeBarres\RechercheCodeBarres;
 use App\Service\Ia\ReconnaissanceVetement;
 use App\Service\Photo\PhotoInvalideException;
 use App\Service\Photo\TraitementPhoto;
-use App\Service\Traduction\Referentiels;
+use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\HttpFoundation\File\UploadedFile;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\Messenger\MessageBusInterface;
 use Symfony\Component\RateLimiter\RateLimiterFactoryInterface;
 use Symfony\Component\Routing\Attribute\Route;
-use Symfony\Component\Security\Http\Attribute\CurrentUser;
 
-#[Route('/api/scans')]
+/**
+ * Section 3 du contrat : scan photo (analyse en arrière-plan) et recherche par code-barres.
+ */
+#[Route('/api')]
 final class ScanController extends ApiController
 {
-    /**
-     * Enregistre la photo d'un article (réduite et convertie en JPEG). L'analyse par l'IA est demandée à part,
-     * pour que la fiche s'ouvre sans attendre.
-     */
-    #[Route('/photo', name: 'api_scan_photo', methods: ['POST'])]
-    public function photo(Request $request, TraitementPhoto $photos): JsonResponse
-    {
-        $fichier = $request->files->get('photo');
-        if (!$fichier instanceof UploadedFile) {
-            return $this->reponseInvalide(['photo' => 'Ajoutez une photo de l\'article.']);
-        }
-
-        try {
-            $chemin = $photos->enregistrer($fichier);
-        } catch (PhotoInvalideException $e) {
-            return $this->reponseInvalide(['photo' => $e->getMessage()]);
-        }
-
-        return $this->json(['photo' => $chemin], Response::HTTP_CREATED);
+    public function __construct(
+        private readonly Presentateur $presentateur,
+        private readonly EntityManagerInterface $em,
+        private readonly TacheScanRepository $taches,
+        private readonly TraitementPhoto $photos,
+    ) {
     }
 
     /**
-     * Demande à l'IA de pré-remplir la fiche d'après une photo : le fichier lui-même (multipart, envoyé
-     * en même temps qu'à /api/scans/photo pour gagner du temps) ou le chemin d'une photo déjà enregistrée.
+     * Lance un scan photo : répond tout de suite (202) avec le numéro de tâche, l'IA travaille dans le worker.
      */
-    #[Route('/analyse', name: 'api_scan_analyse', methods: ['POST'])]
-    public function analyse(
+    #[Route('/scans', name: 'api_scan_lancer', methods: ['POST'])]
+    public function lancer(
         Request $request,
-        #[CurrentUser] Utilisateur $utilisateur,
-        TraitementPhoto $photos,
+        MessageBusInterface $bus,
         ReconnaissanceVetement $reconnaissance,
-        CategorieRepository $categories,
-        CouleurRepository $couleurs,
         RateLimiterFactoryInterface $scanIaLimiter,
-        Referentiels $referentiels,
     ): JsonResponse {
-        // L'analyse peut durer : on libère tout de suite la session, sinon PHP la garde verrouillée
-        // et bloque les autres requêtes de l'utilisateur (chargement de la fiche) jusqu'à la réponse de l'IA
-        $request->getSession()->save();
-
+        $moi = $this->moi();
+        if ($moi->getAppartenances()->isEmpty()) {
+            throw $this->regle('Crée d\'abord ton logement pour y ranger tes articles.');
+        }
         $fichier = $request->files->get('photo');
-        if ($fichier instanceof UploadedFile) {
-            try {
-                $image = $photos->versBase64($fichier);
-            } catch (PhotoInvalideException $e) {
-                return $this->reponseInvalide(['photo' => $e->getMessage()]);
-            }
-        } else {
-            $donnees = $this->lireJson($request);
-            $chemin = \is_string($donnees['photo'] ?? null) ? $donnees['photo'] : '';
-            if (!$photos->existe($chemin)) {
-                return $this->reponseInvalide(['photo' => 'Cette photo n\'est plus disponible : reprenez la photo.']);
-            }
-            $image = $photos->enBase64($chemin);
+        if (!$fichier instanceof UploadedFile) {
+            throw $this->regle('Ajoute une photo de l\'article.', 'photo');
+        }
+        try {
+            $chemin = $this->photos->enregistrer($fichier, 'scans');
+        } catch (PhotoInvalideException $e) {
+            throw $this->regle($e->getMessage(), 'photo');
         }
 
-        $ia = ['disponible' => $reconnaissance->estDisponible(), 'reussie' => false, 'message' => null];
-        $suggestions = null;
+        $tache = new TacheScan($moi, $chemin);
+        $this->em->persist($tache);
+        if (!$reconnaissance->estDisponible()) {
+            $tache->echouer('INDISPONIBLE');
+        } elseif (!$scanIaLimiter->create('utilisateur-'.$moi->getId())->consume()->isAccepted()) {
+            $tache->echouer('LIMITE');
+        }
+        $this->em->flush();
 
-        if (!$ia['disponible']) {
-            $ia['message'] = $this->traduire('La reconnaissance automatique n\'est pas configurée : remplissez les champs vous-même.');
-        } elseif (!$scanIaLimiter->create('utilisateur-'.$utilisateur->getId())->consume()->isAccepted()) {
-            $ia['message'] = $this->traduire('Vous avez atteint la limite de scans par IA pour cette heure : remplissez les champs vous-même.');
-        } else {
-            $resultat = $reconnaissance->reconnaitre(
-                $image,
-                $categories->findFeuilles([FamilleCategorie::VETEMENT, FamilleCategorie::ACCESSOIRE]),
-                $couleurs->findBy([], ['id' => 'ASC']),
-                // Le titre proposé est écrit dans la langue de l'utilisateur
-                $request->getLocale(),
-            );
-            if (null === $resultat) {
-                $ia['message'] = $this->traduire('L\'IA n\'a pas pu analyser la photo pour le moment : remplissez les champs vous-même.');
-            } else {
-                $ia['reussie'] = true;
-                $suggestions = [
-                    'categorie' => null === $resultat['categorie'] ? null : [
-                        'id' => $resultat['categorie']->getId(),
-                        'chemin' => $referentiels->chemin($resultat['categorie']),
-                    ],
-                    'couleur' => null === $resultat['couleur'] ? null : [
-                        'id' => $resultat['couleur']->getId(),
-                        'nom' => $referentiels->nom($resultat['couleur']->getNom()),
-                    ],
-                    'marque' => $resultat['marque'],
-                    'titre' => $resultat['titre'],
-                ];
-            }
+        if ($tache->getStatut()->value === 'EN_COURS') {
+            $bus->dispatch(new AnalyserScan($tache->getId(), $moi->getLangue()));
         }
 
-        return $this->json(['ia' => $ia, 'suggestions' => $suggestions]);
+        return $this->json($this->tache($tache), Response::HTTP_ACCEPTED);
+    }
+
+    #[Route('/scans/{id}', name: 'api_scan_suivre', requirements: ['id' => '[0-9a-f-]{36}'], methods: ['GET'])]
+    public function suivre(string $id, CategorieRepository $categories): JsonResponse
+    {
+        return $this->json($this->tache($this->maTache($id), $categories));
+    }
+
+    #[Route('/scans/{id}', name: 'api_scan_abandonner', requirements: ['id' => '[0-9a-f-]{36}'], methods: ['DELETE'])]
+    public function abandonner(string $id): JsonResponse
+    {
+        $tache = $this->maTache($id);
+        $this->photos->supprimer($tache->getCheminImage());
+        $this->em->remove($tache);
+        $this->em->flush();
+
+        return $this->vide();
     }
 
     /**
      * Recherche un livre (ISBN) ou un vinyle (EAN) d'après son code-barres.
      */
-    #[Route('/code-barres/{code}', name: 'api_scan_code_barres', requirements: ['code' => '[0-9Xx -]{8,20}'], methods: ['GET'])]
-    public function codeBarres(string $code, RechercheCodeBarres $recherche, CategorieRepository $categories, Referentiels $referentiels): JsonResponse
+    #[Route('/codes-barres/{code}', name: 'api_code_barres', methods: ['GET'])]
+    public function codeBarres(string $code, RechercheCodeBarres $recherche, CategorieRepository $categories): JsonResponse
     {
+        $normalise = RechercheCodeBarres::normaliser($code);
+        if (\strlen($normalise) < 8 || \strlen($normalise) > 14) {
+            throw $this->regle('Ce code-barres n\'est pas valide.', 'code');
+        }
         try {
-            $fiche = $recherche->rechercher($code);
+            $fiche = $recherche->rechercher($normalise);
         } catch (BaseInjoignableException $e) {
-            return $this->json(['message' => $this->traduire($e->getMessage())], Response::HTTP_SERVICE_UNAVAILABLE);
+            return $this->json(['message' => $this->traduire($e->getMessage()), 'code' => $normalise], Response::HTTP_SERVICE_UNAVAILABLE);
         }
         if (null === $fiche) {
             return $this->json(
-                ['message' => $this->traduire('Aucun livre ni vinyle trouvé pour ce code-barres. Vous pouvez saisir l\'article vous-même.'), 'code' => RechercheCodeBarres::normaliser($code)],
+                ['message' => $this->traduire('Nous n\'avons pas trouvé cet article.'), 'code' => $normalise],
                 Response::HTTP_NOT_FOUND,
             );
         }
 
-        $categorie = $categories->findParChemin($fiche['categorie']);
-        $fiche['categorie'] = null === $categorie ? null : ['id' => $categorie->getId(), 'chemin' => $referentiels->chemin($categorie)];
+        $categorie = $categories->pourFamille('VINYLE' === $fiche['type'] ? FamilleCategorie::VINYLE : FamilleCategorie::LIVRE, $fiche['categorie']);
+        $fiche['categorie'] = null === $categorie ? null : $this->presentateur->categorie($categorie);
 
         return $this->json($fiche);
+    }
+
+    private function maTache(string $id): TacheScan
+    {
+        $tache = $this->taches->find($id);
+        // Le numéro de tâche d'un autre ne révèle rien : 404
+        if (null === $tache || $tache->getUtilisateur() !== $this->moi()) {
+            throw $this->introuvable('Ce scan est introuvable.');
+        }
+
+        return $tache;
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function tache(TacheScan $tache, ?CategorieRepository $categories = null): array
+    {
+        $resultat = $tache->getResultat();
+        $proposition = null;
+        if ('TERMINE' === $tache->getStatut()->value && null !== $resultat) {
+            $categorie = null === ($resultat['categorieId'] ?? null) || null === $categories ? null : $categories->find($resultat['categorieId']);
+            $proposition = [
+                'categorie' => null === $categorie ? null : $this->presentateur->categorie($categorie),
+                'titre' => $resultat['titre'] ?? null,
+                'details' => [
+                    'marque' => $resultat['marque'] ?? null,
+                    'couleur' => $resultat['couleur'] ?? null,
+                    'matiere' => $resultat['matiere'] ?? null,
+                ],
+            ];
+        }
+
+        return [
+            'id' => $tache->getId(),
+            'statut' => $tache->getStatut()->value,
+            'photo' => $tache->getCheminImage(),
+            'proposition' => $proposition,
+            'raison' => 'ECHEC' === $tache->getStatut()->value ? ($resultat['raison'] ?? 'SANS_REPONSE') : null,
+            'createdAt' => $tache->getCreatedAt()->format(\DATE_ATOM),
+        ];
     }
 }

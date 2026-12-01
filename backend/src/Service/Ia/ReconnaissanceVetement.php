@@ -3,7 +3,6 @@
 namespace App\Service\Ia;
 
 use App\Entity\Categorie;
-use App\Entity\Couleur;
 use Psr\Log\LoggerInterface;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Contracts\HttpClient\Exception\ExceptionInterface;
@@ -28,22 +27,23 @@ final class ReconnaissanceVetement
 
         Règles :
         1. Analyse uniquement l'article principal, au centre de la photo. Ignore le fond, les mains, le cintre et les autres objets.
-        2. "categorieId" : l'identifiant (nombre entier) de la catégorie la plus précise de la liste CATÉGORIES fournie. N'utilise jamais un identifiant absent de la liste. Si rien n'indique un vêtement pour hommes, choisis la catégorie « Femmes ». Si l'article ne correspond à aucune catégorie, mets null.
-        3. "couleur" : la couleur dominante de l'article, écrite exactement comme l'un des noms de la liste COULEURS. Mets « Multicolore » si aucune couleur ne domine.
-        4. "marque" : uniquement si un nom de marque est réellement lisible sur l'article (étiquette, logo, inscription). Recopie-le tel qu'il est écrit. Ne déduis jamais une marque à partir du style : en cas de doute, mets null.
-        5. "titre" : un nom court et descriptif dans la LANGUE DU TITRE indiquée, de 2 à 5 mots, sans la marque ni la couleur (exemples en français : « Pull col roulé », « Veste en jean », « Baskets montantes »).
-        6. "confiance" : un nombre entre 0 et 1 qui indique ta certitude sur la catégorie.
+        2. "categorieId" : l'identifiant (nombre entier) de la catégorie la plus proche dans la liste CATÉGORIES fournie. N'utilise jamais un identifiant absent de la liste. Si l'article ne correspond à aucune catégorie, mets null.
+        3. "couleur" : la couleur dominante en un ou deux mots, dans la LANGUE indiquée (exemples en français : « Bordeaux », « Vert sauge », « Camel »). Mets « Multicolore » si aucune couleur ne domine.
+        4. "matiere" : la matière principale si elle se reconnaît (exemples : « Laine », « Jean », « Cuir », « Lin »), sinon null.
+        5. "marque" : uniquement si un nom de marque est réellement lisible sur l'article (étiquette, logo, inscription). Recopie-le tel qu'il est écrit. Ne déduis jamais une marque à partir du style : en cas de doute, mets null.
+        6. "titre" : un nom court et descriptif dans la LANGUE indiquée, de 2 à 5 mots, sans la marque ni la couleur (exemples en français : « Pull col roulé », « Veste en jean », « Baskets montantes »).
+        7. "confiance" : un nombre entre 0 et 1 qui indique ta certitude sur la catégorie.
 
         Réponds uniquement avec l'objet JSON, sans texte avant ni après, sans bloc de code, au format exact :
-        {"categorieId": 12, "couleur": "Bordeaux", "marque": "COS", "titre": "Pull col roulé", "confiance": 0.8}
+        {"categorieId": 12, "couleur": "Bordeaux", "matiere": "Laine", "marque": "COS", "titre": "Pull col roulé", "confiance": 0.8}
         TXT;
 
     /**
-     * Temps total accordé à l'analyse, en secondes. Au-delà, les fournisseurs gratuits sont saturés
-     * et l'utilisateur, qui a déjà la fiche sous les yeux, doit vite savoir qu'il remplit les champs
-     * lui-même. Reste sous les 90 s d'attente de Nginx.
+     * Temps total accordé à l'analyse, en secondes (elle tourne dans le worker, en arrière-plan).
+     * Au-delà, les fournisseurs gratuits sont saturés : la tâche passe en échec et l'utilisateur,
+     * qui a déjà la fiche sous les yeux, remplit les champs lui-même.
      */
-    private const BUDGET_SECONDES = 20;
+    private const BUDGET_SECONDES = 30;
 
     /**
      * Le modèle principal répond en 2 à 3 s quand il est disponible : sans réponse passé ce délai,
@@ -68,19 +68,18 @@ final class ReconnaissanceVetement
 
     /**
      * @param string          $imageBase64 data URL JPEG (data:image/jpeg;base64,…)
-     * @param list<Categorie> $categories  catégories proposables (feuilles de l'arborescence)
-     * @param list<Couleur>   $couleurs
-     * @param string          $langue      langue de l'utilisateur (fr, en, pt) : celle du titre proposé
+     * @param list<Categorie> $categories  catégories proposables (vêtements et accessoires)
+     * @param string          $langue      langue de l'utilisateur (fr, en, pt) : celle du titre et de la couleur
      *
-     * @return array{categorie: ?Categorie, couleur: ?Couleur, marque: ?string, titre: ?string}|null
-     *                                                                                                null si le modèle n'a pas pu répondre
+     * @return array{categorie: ?Categorie, couleur: ?string, matiere: ?string, marque: ?string, titre: ?string}|null
+     *                                                                                                                null si le modèle n'a pas pu répondre
      */
-    public function reconnaitre(string $imageBase64, array $categories, array $couleurs, string $langue = 'fr'): ?array
+    public function reconnaitre(string $imageBase64, array $categories, string $langue = 'fr'): ?array
     {
         if (!$this->estDisponible()) {
             return null;
         }
-        $demande = $this->demande($categories, $couleurs, $langue);
+        $demande = $this->demande($categories, $langue);
 
         // Les modèles gratuits sont partagés par tous les utilisateurs d'OpenRouter : ils répondent
         // tantôt en 2 s, tantôt jamais. Plutôt que d'attendre un modèle saturé, on en interroge un second.
@@ -124,7 +123,7 @@ final class ReconnaissanceVetement
 
                 $essais = array_values(array_filter($essais, static fn ($essai) => $essai !== $reponse));
                 $texte = $this->lire($reponse);
-                $resultat = null === $texte ? null : $this->interpreter($texte, $categories, $couleurs);
+                $resultat = null === $texte ? null : $this->interpreter($texte, $categories);
                 if (null !== $resultat) {
                     foreach ($essais as $essai) {
                         $essai->cancel();
@@ -208,30 +207,26 @@ final class ReconnaissanceVetement
 
     /**
      * @param list<Categorie> $categories
-     * @param list<Couleur>   $couleurs
      */
-    private function demande(array $categories, array $couleurs, string $langue): string
+    private function demande(array $categories, string $langue): string
     {
         $lignesCategories = array_map(
-            static fn (Categorie $c) => $c->getId().' | '.$c->getChemin(),
+            static fn (Categorie $c) => $c->getId().' | '.$c->getNom().' ('.$c->getFamille()?->label().')',
             $categories,
         );
-        $nomsCouleurs = array_map(static fn (Couleur $c) => $c->getNom(), $couleurs);
 
-        return "Voici la photo d'un article que l'utilisateur veut ranger dans son dressing. "
-            ."Identifie sa catégorie, sa couleur dominante, sa marque si elle est lisible, et donne-lui un titre, en respectant strictement les règles.\n\n"
-            ."CATÉGORIES (identifiant | chemin) :\n".implode("\n", $lignesCategories)."\n\n"
-            .'COULEURS : '.implode(', ', $nomsCouleurs)."\n\n"
-            .'LANGUE DU TITRE : '.(self::LANGUES[$langue] ?? self::LANGUES['fr']);
+        return "Voici la photo d'un article que l'utilisateur veut ranger chez lui. "
+            ."Identifie sa catégorie, sa couleur dominante, sa matière, sa marque si elle est lisible, et donne-lui un nom, en respectant strictement les règles.\n\n"
+            ."CATÉGORIES (identifiant | nom) :\n".implode("\n", $lignesCategories)."\n\n"
+            .'LANGUE : '.(self::LANGUES[$langue] ?? self::LANGUES['fr']);
     }
 
     /**
      * @param list<Categorie> $categories
-     * @param list<Couleur>   $couleurs
      *
-     * @return array{categorie: ?Categorie, couleur: ?Couleur, marque: ?string, titre: ?string}|null
+     * @return array{categorie: ?Categorie, couleur: ?string, matiere: ?string, marque: ?string, titre: ?string}|null
      */
-    private function interpreter(string $texte, array $categories, array $couleurs): ?array
+    private function interpreter(string $texte, array $categories): ?array
     {
         // Certains modèles entourent malgré tout le JSON d'un bloc de code ou de texte
         $debut = strpos($texte, '{');
@@ -250,17 +245,10 @@ final class ReconnaissanceVetement
             }
         }
 
-        $couleur = null;
-        $nomCouleur = mb_strtolower(trim((string) ($json['couleur'] ?? '')));
-        foreach ($couleurs as $candidate) {
-            if (mb_strtolower($candidate->getNom()) === $nomCouleur) {
-                $couleur = $candidate;
-            }
-        }
-
         return [
             'categorie' => $categorie,
-            'couleur' => $couleur,
+            'couleur' => self::texteCourt($json['couleur'] ?? null, 50),
+            'matiere' => self::texteCourt($json['matiere'] ?? null, 50),
             'marque' => self::texteCourt($json['marque'] ?? null, 80),
             'titre' => self::texteCourt($json['titre'] ?? null, 150),
         ];

@@ -26,6 +26,9 @@ services:
       OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:-}
       OPENROUTER_MODELE: ${OPENROUTER_MODELE:-google/gemma-4-26b-a4b-it:free}
       OPENROUTER_MODELE_SECOURS: ${OPENROUTER_MODELE_SECOURS-nvidia/nemotron-3.5-super-vl:free}
+      # E-mails (mot de passe oublié) captés par Mailpit : http://localhost:8025
+      MAILER_DSN: smtp://mailpit:1025
+      FRONTEND_URL: http://localhost:${FRONTEND_PORT:-5173}
     volumes:
       - ./backend:/var/www/backend
       # Dépendances, cache, logs et sessions hors du dossier partagé avec l'hôte :
@@ -35,6 +38,36 @@ services:
     depends_on:
       database:
         condition: service_healthy
+
+  # Tâches en arrière-plan (analyse des scans par l'IA) : lit la file d'attente de Symfony Messenger.
+  # Il redémarre toutes les heures pour libérer la mémoire, et après chaque arrêt.
+  worker:
+    build: ./docker/php
+    command: sh -c "until php bin/console dbal:run-sql 'SELECT 1' >/dev/null 2>&1; do sleep 3; done; php bin/console messenger:consume async --time-limit=3600 --memory-limit=256M -vv"
+    restart: unless-stopped
+    environment:
+      APP_ENV: dev
+      APP_SECRET: ${APP_SECRET}
+      DATABASE_URL: mysql://${MARIADB_USER}:${MARIADB_PASSWORD}@database:3306/${MARIADB_DATABASE}?serverVersion=${MARIADB_SERVER_VERSION:-13.0.2-MariaDB}&charset=utf8mb4
+      OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:-}
+      OPENROUTER_MODELE: ${OPENROUTER_MODELE:-google/gemma-4-26b-a4b-it:free}
+      OPENROUTER_MODELE_SECOURS: ${OPENROUTER_MODELE_SECOURS-nvidia/nemotron-3.5-super-vl:free}
+      MAILER_DSN: smtp://mailpit:1025
+    volumes:
+      - ./backend:/var/www/backend
+      - backend_vendor:/var/www/backend/vendor
+      - backend_var:/var/www/backend/var
+    depends_on:
+      database:
+        condition: service_healthy
+      php:
+        condition: service_started
+
+  # Boîte de réception locale : capte les e-mails envoyés par Symfony, consultables sur http://localhost:8025
+  mailpit:
+    image: axllent/mailpit:v1.24
+    ports:
+      - "${MAILPIT_PORT:-8025}:8025"
 
   nginx:
     image: nginx:1.29-alpine

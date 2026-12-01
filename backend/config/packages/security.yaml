@@ -18,7 +18,7 @@ security:
         main:
             lazy: true
             provider: app_user_provider
-            # Un membre bloqué par le super admin ne peut plus se connecter
+            # Un compte bloqué ou banni par l'administrateur ne peut plus se connecter
             user_checker: App\Security\VerificateurCompte
             # Session par cookie : le front est servi sur la même origine que l'API (proxy Vite)
             entry_point: App\Security\PointEntreeApi
@@ -33,18 +33,14 @@ security:
             logout:
                 path: api_deconnexion
 
-    # Le super admin (propriétaire du site) a tous les droits de l'administrateur
-    role_hierarchy:
-        ROLE_SUPER_ADMIN: [ROLE_ADMIN]
-
     # Note: Only the *first* matching rule is applied
     access_control:
-        # Back office : référentiels et modération pour l'administrateur ; membres et indicateurs pour le super admin
+        # Back office : réservé à l'administrateur
         - { path: ^/api/admin/, roles: ROLE_ADMIN }
-        - { path: ^/api/(health|connexion|inscription)$, roles: PUBLIC_ACCESS }
-        # Réseau social : un visiteur sans compte consulte les profils publics et leurs articles
-        # (les voters ProfilVoter et ArticleVoter décident ensuite au cas par cas)
-        - { path: ^/api/(membres|profils/[^/]+(/(articles|abonnes|abonnements|tenues))?|(articles|tenues)/\d+(/commentaires)?)$, methods: [GET], roles: PUBLIC_ACCESS }
+        - { path: ^/api/(health|connexion|inscription|mot-de-passe/(oubli|reinitialisation))$, roles: PUBLIC_ACCESS }
+        # Ce qu'un visiteur sans compte peut consulter (contrat d'API) ; les contrôleurs décident ensuite
+        # au cas par cas, avec le service Acces (404 pour ce qu'il ne doit pas voir)
+        - { path: ^/api/(categories|annonces(/\d+)?|profils(/[^/]+(/(en-vente|collection|looks))?)?|(looks|articles)/\d+(/commentaires)?)$, methods: [GET], roles: PUBLIC_ACCESS }
         - { path: ^/api/, roles: ROLE_USER }
 
 when@test:

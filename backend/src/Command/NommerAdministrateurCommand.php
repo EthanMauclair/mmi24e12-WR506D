@@ -13,14 +13,11 @@ use Symfony\Component\Console\Output\OutputInterface;
 use Symfony\Component\Console\Style\SymfonyStyle;
 
 /**
- * Donne un rôle d'administration à un membre existant. Sert à nommer le premier super admin :
- * ensuite, il gère les rôles depuis le back office.
+ * Donne (ou retire avec --retirer) le rôle d'administrateur à un compte, désigné par son e-mail ou son nom d'utilisateur.
  */
-#[AsCommand(name: 'app:admin:nommer', description: 'Nomme un membre super admin (propriétaire du site), administrateur, ou le remet simple membre')]
+#[AsCommand(name: 'app:admin:nommer', description: 'Donne ou retire le rôle d\'administrateur à un compte')]
 final class NommerAdministrateurCommand extends Command
 {
-    private const ROLES = ['super-admin' => ['ROLE_SUPER_ADMIN'], 'admin' => ['ROLE_ADMIN'], 'membre' => []];
-
     public function __construct(
         private readonly UtilisateurRepository $utilisateurs,
         private readonly EntityManagerInterface $em,
@@ -31,30 +28,25 @@ final class NommerAdministrateurCommand extends Command
     protected function configure(): void
     {
         $this
-            ->addArgument('email', InputArgument::REQUIRED, 'E-mail du membre')
-            ->addOption('role', null, InputOption::VALUE_REQUIRED, 'super-admin, admin ou membre', 'super-admin');
+            ->addArgument('compte', InputArgument::REQUIRED, 'E-mail ou nom d\'utilisateur du compte')
+            ->addOption('retirer', null, InputOption::VALUE_NONE, 'Retire le rôle d\'administrateur');
     }
 
     protected function execute(InputInterface $input, OutputInterface $output): int
     {
         $io = new SymfonyStyle($input, $output);
-        $role = (string) $input->getOption('role');
-        if (!isset(self::ROLES[$role])) {
-            $io->error('Rôle inconnu : choisissez super-admin, admin ou membre.');
-
-            return Command::INVALID;
-        }
-
-        $utilisateur = $this->utilisateurs->findOneBy(['email' => mb_strtolower((string) $input->getArgument('email'))]);
-        if (null === $utilisateur) {
-            $io->error('Aucun compte ne correspond à cet e-mail.');
+        $identifiant = mb_strtolower(trim((string) $input->getArgument('compte')));
+        $compte = $this->utilisateurs->findOneBy(['email' => $identifiant]) ?? $this->utilisateurs->parPseudo($identifiant);
+        if (null === $compte) {
+            $io->error(\sprintf('Aucun compte ne correspond à « %s ».', $identifiant));
 
             return Command::FAILURE;
         }
 
-        $utilisateur->setRoles(self::ROLES[$role]);
+        $retirer = (bool) $input->getOption('retirer');
+        $compte->setRoles($retirer ? [] : ['ROLE_ADMIN']);
         $this->em->flush();
-        $io->success(\sprintf('%s est maintenant %s.', $utilisateur->getPseudo(), $role));
+        $io->success(\sprintf('@%s %s.', $compte->getPseudo(), $retirer ? 'n\'est plus administrateur' : 'est maintenant administrateur'));
 
         return Command::SUCCESS;
     }

@@ -4,20 +4,29 @@ namespace App\Enum;
 
 enum EtatArticle: string
 {
-    case NEUF_AVEC_ETIQUETTE = 'NEUF_AVEC_ETIQUETTE';
-    case NEUF_SANS_ETIQUETTE = 'NEUF_SANS_ETIQUETTE';
+    case NEUF = 'NEUF';
     case TRES_BON_ETAT = 'TRES_BON_ETAT';
     case BON_ETAT = 'BON_ETAT';
-    case SATISFAISANT = 'SATISFAISANT';
+    case USE = 'USE';
 
+    /**
+     * Libellé français, qui sert de clé de traduction (translations/referentiels.*.yaml).
+     */
     public function label(): string
     {
         return match ($this) {
-            self::NEUF_AVEC_ETIQUETTE => 'Neuf avec étiquette',
-            self::NEUF_SANS_ETIQUETTE => 'Neuf sans étiquette',
-            self::TRES_BON_ETAT       => 'Très bon état',
-            self::BON_ETAT            => 'Bon état',
-            self::SATISFAISANT        => 'Satisfaisant',
+            self::NEUF          => 'Neuf',
+            self::TRES_BON_ETAT => 'Très bon état',
+            self::BON_ETAT      => 'Bon état',
+            self::USE           => 'Usé',
         };
+    }
+
+    /**
+     * @return list<string>
+     */
+    public static function valeurs(): array
+    {
+        return array_map(static fn (self $cas) => $cas->value, self::cases());
     }
 }

@@ -2,314 +2,378 @@
 
 namespace App\Controller;
 
+use App\Api\Pagination;
 use App\Api\Presentateur;
 use App\Entity\Annonce;
-use App\Entity\Article;
 use App\Entity\Conversation;
 use App\Entity\Message;
 use App\Entity\Utilisateur;
-use App\Enum\FamilleCategorie;
+use App\Enum\ActionJournal;
+use App\Enum\DomaineJournal;
+use App\Enum\EtatArticle;
 use App\Enum\StatutAnnonce;
 use App\Enum\StatutArticle;
+use App\Enum\TypeNotification;
 use App\Repository\AnnonceRepository;
+use App\Repository\ArticleRepository;
 use App\Repository\ConversationRepository;
-use App\Repository\UtilisateurRepository;
-use App\Security\Voter\ArticleVoter;
+use App\Repository\PretRepository;
+use App\Service\Acces;
+use App\Service\Journal;
+use App\Service\Look\CoherenceLooks;
+use App\Service\Notifieur;
 use Doctrine\ORM\EntityManagerInterface;
-use Symfony\Bridge\Doctrine\Attribute\MapEntity;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
-use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Routing\Attribute\Route;
-use Symfony\Component\Security\Http\Attribute\CurrentUser;
-use Symfony\Component\Security\Http\Attribute\IsGranted;
-use Symfony\Component\Validator\Validator\ValidatorInterface;
 
 /**
- * Place de marché interne : annonces de vente et messagerie entre acheteur et vendeur.
- * Aucun paiement : acheteur et vendeur s'arrangent entre eux.
- *
- * Le vendeur est le membre qui a ajouté l'article. Les annonces en ligne ou réservées sont visibles par tous
- * les membres connectés, sans l'emplacement de l'article ; une conversation, par ses deux participants seulement.
+ * Section 4 du contrat : ventes, marché et messagerie entre acheteur et vendeur.
+ * Un mineur voit le marché mais ne vend ni n'achète. Aucun paiement dans l'application.
  */
 #[Route('/api')]
 final class MarcheController extends ApiController
 {
-    /** Filtres du marché vers les familles de catégories */
-    private const FAMILLES = [
-        'vetements' => [FamilleCategorie::VETEMENT, FamilleCategorie::ACCESSOIRE],
-        'vinyles' => [FamilleCategorie::VINYLE],
-        'livres' => [FamilleCategorie::LIVRE],
-    ];
-
     public function __construct(
         private readonly Presentateur $presentateur,
-        private readonly ConversationRepository $conversations,
         private readonly EntityManagerInterface $em,
-        private readonly ValidatorInterface $validator,
+        private readonly AnnonceRepository $annonces,
+        private readonly Acces $acces,
+        private readonly Notifieur $notifieur,
     ) {
     }
 
-    /**
-     * Annonces du marché. Paramètres facultatifs : q (texte), famille (vetements, vinyles, livres), mes (1 : ses annonces).
-     */
-    #[Route('/annonces', name: 'api_annonces', methods: ['GET'])]
-    public function lister(Request $request, #[CurrentUser] Utilisateur $utilisateur, AnnonceRepository $annonces): JsonResponse
-    {
-        $requete = $request->query;
-
-        return $this->json([
-            'annonces' => $this->presentateur->annonces($annonces->rechercher(
-                trim((string) $requete->get('q', '')),
-                self::FAMILLES[$requete->get('famille')] ?? [],
-                $requete->getBoolean('mes') ? $utilisateur : null,
-            )),
-            'nonLus' => $this->conversations->compterNonLus($utilisateur),
-        ]);
-    }
-
-    #[Route('/annonces/{id}', name: 'api_annonce', requirements: ['id' => '\d+'], methods: ['GET'])]
-    public function detail(#[MapEntity(id: 'id')] Annonce $annonce, #[CurrentUser] Utilisateur $utilisateur): JsonResponse
-    {
-        $this->verifierVisible($annonce, $utilisateur);
-
-        return $this->json($this->presenterAnnonce($annonce, $utilisateur));
-    }
-
-    /**
-     * Met un article en vente. Corps : prix (en euros), description facultative.
-     */
     #[Route('/articles/{id}/annonce', name: 'api_article_vendre', requirements: ['id' => '\d+'], methods: ['POST'])]
-    #[IsGranted(ArticleVoter::VENDRE, 'article', message: 'Seul le membre qui a ajouté cet article peut le vendre.')]
-    public function vendre(#[MapEntity(id: 'id')] Article $article, Request $request, #[CurrentUser] Utilisateur $utilisateur): JsonResponse
+    public function mettreEnVente(int $id, Request $request, ArticleRepository $articles, PretRepository $prets, CoherenceLooks $coherence): JsonResponse
     {
-        if (StatutArticle::DISPONIBLE !== $article->getStatut()) {
-            return $this->reponseInvalide(['general' => 'Seul un article disponible (ni prêté, ni déjà en vente) peut être mis en vente.']);
+        $moi = $this->moi();
+        $article = $articles->find($id);
+        if (null === $article || !$this->acces->voitArticle($moi, $article)) {
+            throw $this->introuvable('Cet article est introuvable.');
+        }
+        if ($article->getProprietaire() !== $moi) {
+            throw $this->interdit('Seul le propriétaire peut mettre cet article en vente.');
+        }
+        if ($moi->estMineur()) {
+            throw $this->interdit('Les comptes de moins de 18 ans ne peuvent pas vendre.');
+        }
+        if (StatutArticle::PRETE === $article->getStatut()) {
+            $pret = $prets->findEnCours($article);
+            throw $this->regle('Mise en vente impossible : cet article est prêté à %nom%. Marque-le comme rendu avant de le vendre.', null, ['%nom%' => (string) $pret?->getEmprunteurNom()]);
+        }
+        if (StatutArticle::RANGE !== $article->getStatut()) {
+            throw $this->regle('Cet article est déjà en vente.');
         }
 
-        $donnees = $this->lireJson($request);
         $annonce = (new Annonce())->setArticle($article);
-        if (null !== $messages = $this->appliquer($annonce, $donnees)) {
-            return $this->reponseInvalide($messages);
-        }
-
+        $this->remplir($annonce, $this->lireJson($request), creation: true);
+        $this->valider($annonce);
         $article->setStatut(StatutArticle::EN_VENTE);
+        $coherence->articleEnVente($article);
         $this->em->persist($annonce);
         $this->em->flush();
 
-        return $this->json($this->presenterAnnonce($annonce, $utilisateur), Response::HTTP_CREATED);
+        return $this->cree($this->presentateur->annonceDetail($annonce, $moi));
     }
 
-    /**
-     * Le vendeur modifie le prix ou la description, réserve l'annonce, la remet en ligne, la marque vendue
-     * (acheteur : pseudo facultatif) ou la retire.
-     */
+    #[Route('/annonces', name: 'api_annonces', methods: ['GET'])]
+    public function marche(Request $request): JsonResponse
+    {
+        $visiteur = $this->moiOuVisiteur();
+
+        return $this->json(Pagination::paginer(
+            $this->annonces->requeteMarche(self::entier($request->query->get('categorie')), (string) $request->query->get('q', '')),
+            self::page($request),
+            fn (array $annonces) => $this->presentateur->annonces($annonces, $visiteur),
+        ));
+    }
+
+    #[Route('/annonces/{id}', name: 'api_annonce', requirements: ['id' => '\d+'], methods: ['GET'])]
+    public function voir(int $id): JsonResponse
+    {
+        $visiteur = $this->moiOuVisiteur();
+
+        return $this->json($this->presentateur->annonceDetail($this->visible($id, $visiteur), $visiteur));
+    }
+
     #[Route('/annonces/{id}', name: 'api_annonce_modifier', requirements: ['id' => '\d+'], methods: ['PATCH'])]
-    public function modifier(
-        #[MapEntity(id: 'id')] Annonce $annonce,
-        Request $request,
-        #[CurrentUser] Utilisateur $utilisateur,
-        UtilisateurRepository $utilisateurs,
-    ): JsonResponse {
-        $this->verifierVendeur($annonce, $utilisateur);
-        if (!$annonce->estActive()) {
-            return $this->reponseInvalide(['general' => 'Cette annonce est terminée : elle ne peut plus être modifiée.']);
+    public function modifier(int $id, Request $request): JsonResponse
+    {
+        $moi = $this->moi();
+        $annonce = $this->duVendeur($id, $moi);
+        if (StatutAnnonce::EN_VENTE !== $annonce->getStatut()) {
+            throw $this->regle('Une annonce réservée ou vendue ne peut plus être modifiée.');
         }
-
-        $donnees = $this->lireJson($request);
-        if (null !== $messages = $this->appliquer($annonce, $donnees + ['prix' => $annonce->getPrix(), 'description' => $annonce->getDescription()])) {
-            return $this->reponseInvalide($messages);
-        }
-
-        $article = $annonce->getArticle();
-        $statut = \is_string($donnees['statut'] ?? null) ? StatutAnnonce::tryFrom($donnees['statut']) : null;
-        if (\array_key_exists('statut', $donnees) && null === $statut) {
-            return $this->reponseInvalide(['statut' => 'Statut inconnu.']);
-        }
-
-        if (StatutAnnonce::VENDUE === $statut) {
-            $acheteur = null;
-            if (\is_string($donnees['acheteur'] ?? null) && '' !== trim($donnees['acheteur'])) {
-                $acheteur = $utilisateurs->findOneBy(['pseudo' => ltrim(trim($donnees['acheteur']), '@')]);
-                if (null === $acheteur || $acheteur === $utilisateur) {
-                    return $this->reponseInvalide(['acheteur' => 'Choisissez l\'acheteur parmi les membres qui vous ont écrit.']);
-                }
-            }
-            // Vendu : l'article quitte le dressing (il n'a plus d'emplacement)
-            $annonce->setAcheteur($acheteur)->setVendueAt(new \DateTimeImmutable());
-            $article->setStatut(StatutArticle::VENDU)->setStockage(null);
-        } elseif (StatutAnnonce::RETIREE === $statut) {
-            $article->setStatut(StatutArticle::DISPONIBLE);
-        }
-        if (null !== $statut) {
-            $annonce->setStatut($statut);
-        }
-
+        $this->remplir($annonce, $this->lireJson($request), creation: false);
+        $this->valider($annonce);
         $this->em->flush();
 
-        return $this->json($this->presenterAnnonce($annonce, $utilisateur));
+        return $this->json($this->presentateur->annonceDetail($annonce, $moi));
     }
 
     /**
-     * L'acheteur écrit au vendeur : la conversation est créée au premier message, puis réutilisée.
+     * Retirer de la vente (vendeur ou administrateur) : l'article retrouve son emplacement d'origine.
      */
+    #[Route('/annonces/{id}', name: 'api_annonce_retirer', requirements: ['id' => '\d+'], methods: ['DELETE'])]
+    public function retirer(int $id, Journal $journal): JsonResponse
+    {
+        $moi = $this->moi();
+        $annonce = $this->visible($id, $moi);
+        $parAdmin = $annonce->getVendeur() !== $moi && $moi->estAdmin();
+        if ($annonce->getVendeur() !== $moi && !$parAdmin) {
+            throw $this->interdit('Seul le vendeur peut retirer cette annonce.');
+        }
+        if (StatutAnnonce::VENDUE === $annonce->getStatut()) {
+            throw $this->regle('Cette annonce est déjà vendue.');
+        }
+        if (!$annonce->estActive()) {
+            throw $this->regle('Cette annonce est déjà retirée.');
+        }
+        if (null !== $annonce->getAcheteur()) {
+            $this->notifieur->notifier($annonce->getAcheteur(), TypeNotification::RESERVATION_ANNULEE, $moi, $this->donnees($annonce));
+        }
+        $annonce->retirer();
+        $annonce->getArticle()->setStatut(StatutArticle::RANGE);
+        if ($parAdmin) {
+            $journal->ecrire($moi, DomaineJournal::SIGNALEMENTS, ActionJournal::SUPPRIME, 'Annonce « '.$annonce->getArticle()->getTitre().' » de @'.$annonce->getVendeur()->getPseudo());
+            $this->notifieur->notifier($annonce->getVendeur(), TypeNotification::CONTENU_SUPPRIME, null, ['type' => 'ANNONCE', 'titre' => $annonce->getArticle()->getTitre()]);
+        }
+        $this->em->flush();
+
+        return $this->vide();
+    }
+
+    #[Route('/annonces/{id}/reservation', name: 'api_annonce_reserver', requirements: ['id' => '\d+'], methods: ['POST'])]
+    public function reserver(int $id): JsonResponse
+    {
+        $moi = $this->moi();
+        $annonce = $this->visible($id, $moi);
+        $refus = $this->acces->refusReservation($moi, $annonce);
+        match ($refus) {
+            'VENDEUR' => throw $this->interdit('Tu ne peux pas réserver ta propre annonce.'),
+            'MINEUR' => throw $this->interdit('Les comptes de moins de 18 ans ne peuvent pas réserver d\'annonce.'),
+            'RESERVEE' => throw $this->regle('Cette annonce est déjà réservée.'),
+            'INDISPONIBLE' => throw $this->regle('Cette annonce n\'est plus disponible.'),
+            default => null,
+        };
+        $annonce->reserver($moi);
+        $this->notifieur->notifier($annonce->getVendeur(), TypeNotification::RESERVATION, $moi, $this->donnees($annonce));
+        $this->em->flush();
+
+        return $this->json($this->presentateur->annonceDetail($annonce, $moi));
+    }
+
+    #[Route('/annonces/{id}/reservation', name: 'api_annonce_annuler_reservation', requirements: ['id' => '\d+'], methods: ['DELETE'])]
+    public function annulerReservation(int $id): JsonResponse
+    {
+        $moi = $this->moi();
+        $annonce = $this->visible($id, $moi);
+        $acheteur = $annonce->getAcheteur();
+        if (StatutAnnonce::RESERVEE !== $annonce->getStatut() || null === $acheteur) {
+            throw $this->regle('Cette annonce n\'est pas réservée.');
+        }
+        if (!\in_array($moi, [$acheteur, $annonce->getVendeur()], true)) {
+            throw $this->interdit('Seuls l\'acheteur et le vendeur peuvent annuler la réservation.');
+        }
+        $autre = $moi === $acheteur ? $annonce->getVendeur() : $acheteur;
+        $annonce->annulerReservation();
+        $this->notifieur->notifier($autre, TypeNotification::RESERVATION_ANNULEE, $moi, $this->donnees($annonce));
+        $this->em->flush();
+
+        return $this->json($this->presentateur->annonceDetail($annonce, $moi));
+    }
+
+    #[Route('/annonces/{id}/vente', name: 'api_annonce_vendue', requirements: ['id' => '\d+'], methods: ['POST'])]
+    public function marquerVendue(int $id): JsonResponse
+    {
+        $moi = $this->moi();
+        $annonce = $this->duVendeur($id, $moi);
+        if (StatutAnnonce::RESERVEE !== $annonce->getStatut()) {
+            throw $this->regle('L\'annonce doit être réservée avant d\'être marquée comme vendue.');
+        }
+        $annonce->marquerVendue();
+        $annonce->getArticle()->setStatut(StatutArticle::VENDU);
+        $this->notifieur->notifier($annonce->getAcheteur(), TypeNotification::VENTE_CONCLUE, $moi, $this->donnees($annonce));
+        $this->em->flush();
+
+        return $this->json($this->presentateur->annonceDetail($annonce, $moi));
+    }
+
+    #[Route('/moi/ventes', name: 'api_moi_ventes', methods: ['GET'])]
+    public function mesVentes(Request $request): JsonResponse
+    {
+        $moi = $this->moi();
+
+        return $this->json(Pagination::paginer(
+            $this->annonces->requeteMesVentes($moi, 'historique' === $request->query->get('onglet')),
+            self::page($request),
+            fn (array $annonces) => $this->presentateur->annonces($annonces, $moi),
+        ));
+    }
+
+    #[Route('/moi/achats', name: 'api_moi_achats', methods: ['GET'])]
+    public function mesAchats(Request $request): JsonResponse
+    {
+        $moi = $this->moi();
+
+        return $this->json(Pagination::paginer(
+            $this->annonces->requeteMesAchats($moi),
+            self::page($request),
+            fn (array $annonces) => $this->presentateur->annonces($annonces, $moi),
+        ));
+    }
+
+    // ---------------------------------------------------------------- Messagerie
+
     #[Route('/annonces/{id}/conversations', name: 'api_annonce_contacter', requirements: ['id' => '\d+'], methods: ['POST'])]
-    public function contacter(#[MapEntity(id: 'id')] Annonce $annonce, Request $request, #[CurrentUser] Utilisateur $utilisateur): JsonResponse
+    public function contacter(int $id, Request $request, ConversationRepository $conversations): JsonResponse
     {
+        $moi = $this->moi();
+        $annonce = $this->visible($id, $moi);
+        if ($annonce->getVendeur() === $moi) {
+            throw $this->interdit('Tu ne peux pas te contacter toi-même.');
+        }
         if (!$annonce->estActive()) {
-            return $this->reponseInvalide(['general' => 'Cette annonce n\'est plus en ligne.']);
+            throw $this->regle('Cette annonce n\'est plus disponible.');
+        }
+        $contenu = self::texte($this->lireJson($request)['contenu'] ?? null);
+        if (null === $contenu) {
+            throw $this->regle('Écris un message.', 'contenu');
         }
 
-        $conversation = $this->conversations->findOneBy(['annonce' => $annonce, 'acheteur' => $utilisateur])
-            ?? (new Conversation())->setAnnonce($annonce)->setAcheteur($utilisateur);
-        $messages = $this->messagesParChamp($this->validator->validate($conversation), ['acheteur' => 'general']);
-        if ([] !== $messages) {
-            return $this->reponseInvalide($messages);
+        $conversation = $conversations->findOneBy(['annonce' => $annonce, 'acheteur' => $moi]);
+        $nouvelle = null === $conversation;
+        if ($nouvelle) {
+            $conversation = (new Conversation())->setAnnonce($annonce)->setAcheteur($moi);
+            $this->em->persist($conversation);
         }
-
-        $message = $this->nouveauMessage($conversation, $utilisateur, $this->lireJson($request)['contenu'] ?? null);
-        if ($message instanceof JsonResponse) {
-            return $message;
-        }
-        $this->em->persist($conversation);
+        $this->ecrire($conversation, $moi, $contenu);
         $this->em->flush();
 
-        return $this->json($this->presenterConversation($conversation, $utilisateur), Response::HTTP_CREATED);
+        $donnees = ['conversation' => $this->presentateur->conversations([$conversation], $conversations->resumer([$conversation], $moi), $moi)[0]];
+
+        return $nouvelle ? $this->cree($donnees) : $this->json($donnees);
+    }
+
+    #[Route('/conversations', name: 'api_conversations', methods: ['GET'])]
+    public function conversations(Request $request, ConversationRepository $conversations): JsonResponse
+    {
+        $moi = $this->moi();
+
+        return $this->json(Pagination::liste(
+            $conversations->findDuMembre($moi),
+            self::page($request),
+            fn (array $liste) => $this->presentateur->conversations($liste, $conversations->resumer($liste, $moi), $moi),
+        ));
     }
 
     /**
-     * Ses conversations (comme acheteur ou vendeur) et le nombre total de messages non lus.
+     * Une conversation et ses messages ; ceux de l'autre partie passent en « lus ».
      */
-    #[Route('/conversations', name: 'api_conversations', methods: ['GET'])]
-    public function conversations(#[CurrentUser] Utilisateur $utilisateur): JsonResponse
+    #[Route('/conversations/{id}', name: 'api_conversation', requirements: ['id' => '\d+'], methods: ['GET'])]
+    public function conversation(int $id, ConversationRepository $conversations): JsonResponse
     {
-        $conversations = $this->conversations->findDuMembre($utilisateur);
+        $moi = $this->moi();
+        $conversation = $this->maConversation($id, $conversations, $moi);
+        foreach ($conversation->getMessages() as $message) {
+            if ($message->getExpediteur() !== $moi && null === $message->getLuAt()) {
+                $message->setLuAt(new \DateTimeImmutable());
+            }
+        }
+        $this->em->flush();
 
-        return $this->json([
-            'conversations' => $this->presentateur->conversations($conversations, $this->conversations->resumer($conversations, $utilisateur), $utilisateur),
-            'nonLus' => $this->conversations->compterNonLus($utilisateur),
+        return $this->json($this->presentateur->conversations([$conversation], $conversations->resumer([$conversation], $moi), $moi)[0] + [
+            'messages' => array_map(fn (Message $m) => $this->presentateur->message($m, $moi), $conversation->getMessages()->getValues()),
         ]);
     }
 
-    /**
-     * Une conversation et ses messages ; les messages reçus sont marqués comme lus.
-     */
-    #[Route('/conversations/{id}', name: 'api_conversation', requirements: ['id' => '\d+'], methods: ['GET'])]
-    public function conversation(#[MapEntity(id: 'id')] Conversation $conversation, #[CurrentUser] Utilisateur $utilisateur): JsonResponse
-    {
-        $this->verifierParticipant($conversation, $utilisateur);
-
-        $maintenant = new \DateTimeImmutable();
-        foreach ($conversation->getMessages() as $message) {
-            if ($message->getExpediteur() !== $utilisateur && null === $message->getLuAt()) {
-                $message->setLuAt($maintenant);
-            }
-        }
-        $this->em->flush();
-
-        return $this->json($this->presenterConversation($conversation, $utilisateur));
-    }
-
     #[Route('/conversations/{id}/messages', name: 'api_conversation_ecrire', requirements: ['id' => '\d+'], methods: ['POST'])]
-    public function ecrire(#[MapEntity(id: 'id')] Conversation $conversation, Request $request, #[CurrentUser] Utilisateur $utilisateur): JsonResponse
+    public function ecrireMessage(int $id, Request $request, ConversationRepository $conversations): JsonResponse
     {
-        $this->verifierParticipant($conversation, $utilisateur);
-
-        $message = $this->nouveauMessage($conversation, $utilisateur, $this->lireJson($request)['contenu'] ?? null);
-        if ($message instanceof JsonResponse) {
-            return $message;
+        $moi = $this->moi();
+        $conversation = $this->maConversation($id, $conversations, $moi);
+        $annonce = $conversation->getAnnonce();
+        if (\in_array($annonce->getStatut(), [StatutAnnonce::VENDUE, StatutAnnonce::RETIREE], true)) {
+            throw $this->regle('Cette annonce est terminée : la conversation est fermée.');
         }
+        $contenu = self::texte($this->lireJson($request)['contenu'] ?? null);
+        if (null === $contenu) {
+            throw $this->regle('Écris un message.', 'contenu');
+        }
+        $message = $this->ecrire($conversation, $moi, $contenu);
         $this->em->flush();
 
-        return $this->json($this->presentateur->message($message, $utilisateur), Response::HTTP_CREATED);
+        return $this->cree($this->presentateur->message($message, $moi));
     }
 
-    /**
-     * Prix et description depuis le corps de la requête.
-     *
-     * @param array<string, mixed> $donnees
-     *
-     * @return array<string, string>|null messages d'erreur par champ, ou null si tout est valide
-     */
-    private function appliquer(Annonce $annonce, array $donnees): ?array
+    // ---------------------------------------------------------------- Outils
+
+    private function ecrire(Conversation $conversation, Utilisateur $moi, string $contenu): Message
     {
-        $prix = str_replace([',', ' ', '€'], ['.', '', ''], trim((string) ($donnees['prix'] ?? '')));
-        if (!is_numeric($prix) || (float) $prix > 99999.99) {
-            return ['prix' => 'Indiquez un prix en euros, par exemple 18 ou 12,50.'];
+        if (mb_strlen($contenu) > 2000) {
+            throw $this->regle('Ton message est trop long (2 000 caractères au maximum).', 'contenu');
         }
-        $description = \is_string($donnees['description'] ?? null) ? trim($donnees['description']) : '';
-        $annonce->setPrix(number_format((float) $prix, 2, '.', ''))->setDescription('' === $description ? null : mb_substr($description, 0, 2000));
-
-        $messages = $this->messagesParChamp($this->validator->validate($annonce), ['article' => 'general']);
-
-        return [] === $messages ? null : $messages;
-    }
-
-    private function nouveauMessage(Conversation $conversation, Utilisateur $expediteur, mixed $contenu): Message|JsonResponse
-    {
-        $message = (new Message())->setExpediteur($expediteur)->setContenu(\is_string($contenu) ? trim(mb_substr($contenu, 0, 2000)) : '');
+        $message = (new Message())->setExpediteur($moi)->setContenu($contenu);
         $conversation->addMessage($message);
+        $this->em->persist($message);
+        $this->em->flush();
 
-        $messages = $this->messagesParChamp($this->validator->validate($message));
-        if ([] !== $messages) {
-            $conversation->removeMessage($message);
-
-            return $this->reponseInvalide(['contenu' => $messages['contenu'] ?? 'Écrivez un message.']);
-        }
+        $annonce = $conversation->getAnnonce();
+        $destinataire = $moi === $conversation->getAcheteur() ? $annonce->getVendeur() : $conversation->getAcheteur();
+        $this->notifieur->notifier($destinataire, TypeNotification::NOUVEAU_MESSAGE, $moi, $this->donnees($annonce) + ['conversationId' => $conversation->getId()]);
 
         return $message;
     }
 
+    private function maConversation(int $id, ConversationRepository $conversations, Utilisateur $moi): Conversation
+    {
+        $conversation = $conversations->find($id);
+        if (null === $conversation || !\in_array($moi, [$conversation->getAcheteur(), $conversation->getAnnonce()->getVendeur()], true)) {
+            throw $this->introuvable('Cette conversation est introuvable.');
+        }
+
+        return $conversation;
+    }
+
     /**
-     * Une annonce terminée (vendue, retirée) n'est plus visible que par son vendeur et son acheteur.
+     * @param array<string, mixed> $donnees
      */
-    private function verifierVisible(Annonce $annonce, Utilisateur $utilisateur): void
+    private function remplir(Annonce $annonce, array $donnees, bool $creation): void
     {
-        $vendeur = $annonce->getArticle()->getProprietaire();
-        if (!$annonce->estActive() && $vendeur !== $utilisateur && $annonce->getAcheteur() !== $utilisateur) {
-            throw $this->createNotFoundException('Cette annonce n\'est plus en ligne.');
+        if ($creation || \array_key_exists('prix', $donnees)) {
+            $prix = $donnees['prix'] ?? null;
+            $annonce->setPrix(is_numeric($prix) ? round((float) $prix, 2) : null);
+        }
+        if ($creation || \array_key_exists('etat', $donnees)) {
+            $annonce->setEtat(\is_string($donnees['etat'] ?? null) ? EtatArticle::tryFrom($donnees['etat']) : null);
         }
     }
 
-    private function verifierVendeur(Annonce $annonce, Utilisateur $utilisateur): void
+    private function visible(int $id, ?Utilisateur $visiteur): Annonce
     {
-        if ($annonce->getArticle()->getProprietaire() !== $utilisateur) {
-            throw $this->createAccessDeniedException('Seul le vendeur peut modifier cette annonce.');
+        $annonce = $this->annonces->find($id);
+        if (null === $annonce || !$this->acces->voitAnnonce($visiteur, $annonce)) {
+            throw $this->introuvable('Cette annonce est introuvable.');
         }
+
+        return $annonce;
     }
 
-    private function verifierParticipant(Conversation $conversation, Utilisateur $utilisateur): void
+    private function duVendeur(int $id, Utilisateur $moi): Annonce
     {
-        if ($conversation->getAcheteur() !== $utilisateur && $conversation->getAnnonce()->getArticle()->getProprietaire() !== $utilisateur) {
-            throw $this->createNotFoundException('Conversation introuvable.');
+        $annonce = $this->visible($id, $moi);
+        if ($annonce->getVendeur() !== $moi) {
+            throw $this->interdit('Seul le vendeur peut faire cela.');
         }
+
+        return $annonce;
     }
 
     /**
      * @return array<string, mixed>
      */
-    private function presenterAnnonce(Annonce $annonce, Utilisateur $utilisateur): array
+    private function donnees(Annonce $annonce): array
     {
-        $estVendeur = $annonce->getArticle()->getProprietaire() === $utilisateur;
-        // Le vendeur voit toutes les conversations de l'annonce ; un acheteur, seulement la sienne
-        $conversations = $estVendeur
-            ? $this->conversations->findDuMembre($utilisateur, $annonce)
-            : array_filter([$this->conversations->findOneBy(['annonce' => $annonce, 'acheteur' => $utilisateur])]);
-        $conversations = array_values($conversations);
-
-        return $this->presentateur->annonces([$annonce])[0] + [
-            'estVendeur' => $estVendeur,
-            'conversations' => $this->presentateur->conversations($conversations, $this->conversations->resumer($conversations, $utilisateur), $utilisateur),
-        ];
-    }
-
-    /**
-     * @return array<string, mixed>
-     */
-    private function presenterConversation(Conversation $conversation, Utilisateur $utilisateur): array
-    {
-        return $this->presentateur->conversations([$conversation], $this->conversations->resumer([$conversation], $utilisateur), $utilisateur)[0] + [
-            'messages' => array_map(fn (Message $message) => $this->presentateur->message($message, $utilisateur), $conversation->getMessages()->getValues()),
-        ];
+        return ['annonceId' => $annonce->getId(), 'titre' => $annonce->getArticle()->getTitre()];
     }
 }

@@ -4,155 +4,420 @@ namespace App\Api;
 
 use App\Entity\Annonce;
 use App\Entity\Article;
+use App\Entity\Categorie;
 use App\Entity\Commentaire;
 use App\Entity\Conversation;
 use App\Entity\DetailLivre;
 use App\Entity\DetailVetement;
 use App\Entity\DetailVinyle;
 use App\Entity\Logement;
+use App\Entity\Look;
 use App\Entity\Message;
+use App\Entity\Notification;
+use App\Entity\Piece;
 use App\Entity\Pret;
-use App\Entity\Tenue;
+use App\Entity\Stockage;
+use App\Entity\TypePiece;
+use App\Entity\TypeStockage;
 use App\Entity\Utilisateur;
-use App\Enum\RoleLogement;
+use App\Enum\FamilleCategorie;
+use App\Service\Acces;
 use App\Service\Traduction\Referentiels;
 use Doctrine\ORM\EntityManagerInterface;
 
 /**
  * Met en forme les entités pour les réponses JSON de l'API.
+ *
+ * Jamais renvoyés : mot de passe ; prénom, date de naissance et e-mail des autres membres ;
+ * logement, pièce et stockage d'un article à qui n'est pas membre de son logement.
  */
 final class Presentateur
 {
+    /** @var array<class-string, array<int, object>> détails d'articles déjà chargés */
+    private array $details = [DetailVetement::class => [], DetailLivre::class => [], DetailVinyle::class => []];
+
     public function __construct(
         private readonly EntityManagerInterface $em,
         private readonly Referentiels $referentiels,
+        private readonly Acces $acces,
     ) {
     }
 
+    // ---------------------------------------------------------------- Membres
+
     /**
+     * Mon compte, avec mes réglages et mes compteurs.
+     *
+     * @param array<string, int> $compteurs notificationsNonLues, messagesNonLus
+     *
      * @return array<string, mixed>
      */
-    public function utilisateur(Utilisateur $utilisateur): array
+    public function moi(Utilisateur $moi, array $compteurs = []): array
     {
+        $rattachement = $moi->getRattachement();
+
         return [
-            'id' => $utilisateur->getId(),
-            'pseudo' => $utilisateur->getPseudo(),
-            'email' => $utilisateur->getEmail(),
-            'estPrive' => $utilisateur->isEstPrive(),
-            'estMineur' => $utilisateur->estMineur(),
-            // Accès au back office : référentiels et modération (admin), membres et indicateurs (super admin)
-            'estAdmin' => $utilisateur->estAdmin(),
-            'estSuperAdmin' => $utilisateur->estSuperAdmin(),
+            'id' => $moi->getId(),
+            'prenom' => $moi->getPrenom(),
+            'pseudo' => $moi->getPseudo(),
+            'email' => $moi->getEmail(),
+            'dateNaissance' => $moi->getDateNaissance()?->format('Y-m-d'),
+            'avatar' => $moi->getAvatar(),
+            'bio' => $moi->getBio(),
+            'estPrive' => $moi->isEstPrive(),
+            'langue' => $moi->getLangue(),
+            'ville' => $moi->getVille(),
+            'estMineur' => $moi->estMineur(),
+            'estAdmin' => $moi->estAdmin(),
+            'lectureSeule' => $moi->estEnLectureSeule(),
+            'rattachement' => null === $rattachement ? null : [
+                'id' => $rattachement->getId(),
+                'statut' => $rattachement->getStatut()->value,
+                'adulte' => $this->membre($rattachement->getAdulte()),
+                'createdAt' => $rattachement->getCreatedAt()->format(\DATE_ATOM),
+            ],
+            'aDesLogements' => !$moi->getAppartenances()->isEmpty(),
+            'notificationsNonLues' => $compteurs['notificationsNonLues'] ?? 0,
+            'messagesNonLus' => $compteurs['messagesNonLus'] ?? 0,
         ];
     }
 
     /**
-     * Membre tel que les autres le voient (listes, auteur d'un commentaire…) : jamais son e-mail.
+     * Membre tel que les autres le voient : jamais son e-mail, son prénom ni sa date de naissance.
      *
      * @return array<string, mixed>
      */
     public function membre(Utilisateur $membre): array
     {
-        $nomComplet = trim(($membre->getPrenom() ?? '').' '.($membre->getNom() ?? ''));
-
         return [
             'id' => $membre->getId(),
             'pseudo' => $membre->getPseudo(),
-            'nomComplet' => '' === $nomComplet ? null : $nomComplet,
             'avatar' => $membre->getAvatar(),
             'estPrive' => $membre->isEstPrive(),
         ];
     }
 
     /**
-     * Articles d'un profil : comme articlesResumes, sans ce qui dit où ils sont rangés.
+     * Mon lien avec un membre : MOI, AMI, ABONNE, EN_ATTENTE ou AUCUN.
+     */
+    public function relation(?Utilisateur $visiteur, Utilisateur $membre): string
+    {
+        if (null === $visiteur) {
+            return 'AUCUN';
+        }
+        if ($visiteur === $membre) {
+            return 'MOI';
+        }
+        $abonnement = $this->acces->abonnement($visiteur, $membre);
+
+        return match (true) {
+            null === $abonnement => 'AUCUN',
+            $this->acces->estAmi($visiteur, $membre) => 'AMI',
+            $this->acces->estAbonneAccepte($visiteur, $membre) => 'ABONNE',
+            default => 'EN_ATTENTE',
+        };
+    }
+
+    // ---------------------------------------------------------------- Référentiels
+
+    /**
+     * @return array<string, mixed>
+     */
+    public function categorie(Categorie $categorie): array
+    {
+        return [
+            'id' => $categorie->getId(),
+            'nom' => $this->referentiels->nom($categorie->getNom()),
+            'famille' => $categorie->getFamille()?->value,
+            'champs' => $categorie->getChamps(),
+            'zoneTenue' => $categorie->getZoneTenue()?->value,
+            'climat' => $categorie->getClimat()->value,
+        ];
+    }
+
+    /**
+     * @return array{id: ?int, nom: ?string}
+     */
+    public function type(TypePiece|TypeStockage $type): array
+    {
+        return ['id' => $type->getId(), 'nom' => $this->referentiels->nom($type->getNom())];
+    }
+
+    // ---------------------------------------------------------------- Logements
+
+    /**
+     * @return array<string, mixed>
+     */
+    public function logementResume(Logement $logement, Utilisateur $moi): array
+    {
+        return [
+            'id' => $logement->getId(),
+            'nom' => $logement->getNom(),
+            'role' => $logement->membreDe($moi)?->getRole()->value,
+            'nbMembres' => $logement->getMembres()->count(),
+        ];
+    }
+
+    /**
+     * Logement avec ses pièces, ses stockages (et leur nombre d'articles visibles) et ses membres.
+     *
+     * @param array{pieces: array<int, int>, stockages: array<int, int>} $compteurs
+     *
+     * @return array<string, mixed>
+     */
+    public function logementDetail(Logement $logement, Utilisateur $moi, array $compteurs): array
+    {
+        return $this->logementResume($logement, $moi) + [
+            'estAdulte' => $logement->estAdulte($moi),
+            'pieces' => array_map(fn (Piece $piece) => $this->piece($piece, $compteurs), $logement->getPieces()->getValues()),
+            'membres' => array_map(fn ($membre) => $this->membre($membre->getUtilisateur()) + [
+                'role' => $membre->getRole()->value,
+                'estMoi' => $membre->getUtilisateur() === $moi,
+            ], $logement->getMembres()->getValues()),
+        ];
+    }
+
+    /**
+     * @param array{pieces: array<int, int>, stockages: array<int, int>} $compteurs
+     *
+     * @return array<string, mixed>
+     */
+    public function piece(Piece $piece, array $compteurs = ['pieces' => [], 'stockages' => []]): array
+    {
+        return [
+            'id' => $piece->getId(),
+            'nom' => $piece->getNom() ?? $this->referentiels->nom($piece->getType()->getNom()),
+            'nomLibre' => $piece->getNom(),
+            'type' => $this->type($piece->getType()),
+            'nbArticles' => $compteurs['pieces'][$piece->getId()] ?? 0,
+            'stockages' => array_map(
+                fn (Stockage $stockage) => $this->stockage($stockage, $compteurs['stockages'][$stockage->getId()] ?? 0),
+                $piece->getStockages()->getValues(),
+            ),
+        ];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    public function stockage(Stockage $stockage, int $nbArticles = 0): array
+    {
+        return [
+            'id' => $stockage->getId(),
+            'nom' => $stockage->getNom() ?? $this->referentiels->nom($stockage->getType()->getNom()),
+            'nomLibre' => $stockage->getNom(),
+            'type' => $this->type($stockage->getType()),
+            'nbArticles' => $nbArticles,
+        ];
+    }
+
+    /**
+     * Fil d'Ariane d'un emplacement : logement › pièce › stockage.
+     *
+     * @return array<string, mixed>
+     */
+    public function emplacement(Article $article): array
+    {
+        $piece = $article->getPiece();
+        $stockage = $article->getStockage();
+
+        return [
+            'logement' => ['id' => $article->getLogement()->getId(), 'nom' => $article->getLogement()->getNom()],
+            'piece' => ['id' => $piece->getId(), 'nom' => $piece->getNom() ?? $this->referentiels->nom($piece->getType()->getNom())],
+            'stockage' => null === $stockage ? null : [
+                'id' => $stockage->getId(),
+                'nom' => $stockage->getNom() ?? $this->referentiels->nom($stockage->getType()->getNom()),
+            ],
+        ];
+    }
+
+    // ---------------------------------------------------------------- Articles
+
+    /**
+     * Résumés d'articles pour les listes (vignettes). L'emplacement n'est ajouté que si on le demande,
+     * et seulement pour un membre du logement.
      *
      * @param list<Article> $articles
      *
      * @return list<array<string, mixed>>
      */
-    public function articlesDuProfil(array $articles): array
+    public function articles(array $articles, ?Utilisateur $visiteur = null, bool $avecEmplacement = false): array
     {
-        return array_map(
-            static fn (array $article) => array_diff_key($article, ['stockageId' => true, 'emplacement' => true]),
-            $this->articlesResumes($articles),
-        );
+        $this->chargerDetails($articles);
+
+        return array_map(function (Article $article) use ($visiteur, $avecEmplacement) {
+            $resume = [
+                'id' => $article->getId(),
+                'titre' => $article->getTitre(),
+                'categorie' => ['id' => $article->getCategorie()->getId(), 'nom' => $this->referentiels->nom($article->getCategorie()->getNom())],
+                'famille' => $article->getCategorie()->getFamille()->value,
+                'sousTitre' => $this->sousTitre($article),
+                'statut' => $article->getStatut()->value,
+                'estPrive' => $article->isEstPrive(),
+                'photo' => $article->getPremierePhoto(),
+                'proprietaire' => $this->membre($article->getProprietaire()),
+                'createdAt' => $article->getCreatedAt()->format(\DATE_ATOM),
+            ];
+            if ($avecEmplacement && $this->acces->voitEmplacement($visiteur, $article)) {
+                $resume['emplacement'] = $this->emplacement($article);
+            }
+
+            return $resume;
+        }, $articles);
     }
 
     /**
-     * Tenue enregistrée : ses articles sans leur emplacement, comme sur un profil.
+     * Fiche complète d'un article.
+     *
+     * @param array<string, bool> $droits actions permises au visiteur
      *
      * @return array<string, mixed>
      */
-    public function tenue(Tenue $tenue): array
+    public function articleDetail(Article $article, ?Utilisateur $visiteur, array $droits, ?Annonce $annonce, ?Pret $pret): array
     {
+        $this->chargerDetails([$article]);
+        $voitEmplacement = $this->acces->voitEmplacement($visiteur, $article);
+
         return [
-            'id' => $tenue->getId(),
-            'titre' => $tenue->getTitre(),
-            'description' => $tenue->getDescription(),
-            'estPrivee' => $tenue->isEstPrivee(),
-            'createdAt' => $tenue->getCreatedAt()->format(\DATE_ATOM),
-            'createur' => $this->membre($tenue->getCreateur()),
-            'articles' => $this->articlesDuProfil($tenue->getArticles()->getValues()),
+            'id' => $article->getId(),
+            'titre' => $article->getTitre(),
+            'categorie' => $this->categorie($article->getCategorie()),
+            'details' => $this->detailsArticle($article),
+            'note' => $article->getNote(),
+            'estPrive' => $article->isEstPrive(),
+            'statut' => $article->getStatut()->value,
+            'modeAjout' => $article->getModeAjout()->value,
+            'photos' => array_map(static fn ($photo) => $photo->getChemin(), $article->getPhotos()->getValues()),
+            'proprietaire' => $this->membre($article->getProprietaire()),
+            'estAMoi' => $visiteur === $article->getProprietaire(),
+            'emplacement' => $voitEmplacement ? $this->emplacement($article) : null,
+            'annonce' => null === $annonce ? null : [
+                'id' => $annonce->getId(),
+                'prix' => (float) $annonce->getPrix(),
+                'etat' => $annonce->getEtat()->value,
+                'statut' => $annonce->getStatut()->value,
+            ],
+            'pret' => null === $pret || $visiteur !== $article->getProprietaire() ? null : $this->pret($pret),
+            'droits' => $droits,
+            'createdAt' => $article->getCreatedAt()->format(\DATE_ATOM),
+            'updatedAt' => $article->getUpdatedAt()->format(\DATE_ATOM),
         ];
     }
 
     /**
-     * Annonces du marché avec le résumé de leur article, sans son emplacement.
+     * Détails propres à la famille de l'article (seulement les champs demandés pour cette famille).
      *
+     * @return array<string, ?string>
+     */
+    public function detailsArticle(Article $article): array
+    {
+        $id = $article->getId();
+        $famille = $article->getCategorie()->getFamille();
+        $vetement = $this->details[DetailVetement::class][$id] ?? null;
+        $livre = $this->details[DetailLivre::class][$id] ?? null;
+        $vinyle = $this->details[DetailVinyle::class][$id] ?? null;
+
+        return match ($famille) {
+            FamilleCategorie::VETEMENT => ['marque' => $vetement?->getMarque(), 'couleur' => $vetement?->getCouleur(), 'matiere' => $vetement?->getMatiere(), 'taille' => $vetement?->getTaille()],
+            FamilleCategorie::ACCESSOIRE => ['marque' => $vetement?->getMarque(), 'modele' => $vetement?->getModele(), 'couleur' => $vetement?->getCouleur(), 'matiere' => $vetement?->getMatiere()],
+            FamilleCategorie::LIVRE => ['auteur' => $livre?->getAuteur(), 'isbn' => $livre?->getIsbn()],
+            FamilleCategorie::VINYLE => ['artiste' => $vinyle?->getArtiste(), 'ean' => $vinyle?->getEan()],
+            default => [],
+        };
+    }
+
+    /**
+     * Ligne courte sous le titre d'une vignette : marque, auteur ou artiste, sinon la catégorie.
+     */
+    private function sousTitre(Article $article): string
+    {
+        $details = $this->detailsArticle($article);
+        $morceau = $details['marque'] ?? $details['auteur'] ?? $details['artiste'] ?? null;
+
+        return $morceau ?? (string) $this->referentiels->nom($article->getCategorie()->getNom());
+    }
+
+    // ---------------------------------------------------------------- Marché
+
+    /**
      * @param list<Annonce> $annonces
      *
      * @return list<array<string, mixed>>
      */
-    public function annonces(array $annonces): array
+    public function annonces(array $annonces, ?Utilisateur $visiteur = null): array
     {
-        $resumes = [];
-        foreach ($this->articlesDuProfil(array_map(static fn (Annonce $annonce) => $annonce->getArticle(), $annonces)) as $resume) {
-            $resumes[$resume['id']] = $resume;
+        $articles = [];
+        foreach ($this->articles(array_map(static fn (Annonce $a) => $a->getArticle(), $annonces)) as $resume) {
+            $articles[$resume['id']] = array_diff_key($resume, ['proprietaire' => true, 'estPrive' => true]);
         }
 
         return array_map(fn (Annonce $annonce) => [
             'id' => $annonce->getId(),
             'prix' => (float) $annonce->getPrix(),
-            'description' => $annonce->getDescription(),
+            'etat' => $annonce->getEtat()->value,
             'statut' => $annonce->getStatut()->value,
             'createdAt' => $annonce->getCreatedAt()->format(\DATE_ATOM),
-            'vendeur' => $this->membre($annonce->getArticle()->getProprietaire()),
-            'acheteur' => null === $annonce->getAcheteur() ? null : $this->membre($annonce->getAcheteur()),
-            'article' => $resumes[$annonce->getArticle()->getId()],
+            'reserveeAt' => $annonce->getReserveeAt()?->format(\DATE_ATOM),
+            'vendueAt' => $annonce->getVendueAt()?->format(\DATE_ATOM),
+            'vendeur' => $this->membre($annonce->getVendeur()),
+            // L'acheteur n'est montré qu'au vendeur et à l'acheteur lui-même
+            'acheteur' => null !== $annonce->getAcheteur() && \in_array($visiteur, [$annonce->getVendeur(), $annonce->getAcheteur()], true)
+                ? $this->membre($annonce->getAcheteur()) : null,
+            'estAMoi' => $visiteur === $annonce->getVendeur(),
+            'article' => $articles[$annonce->getArticle()->getId()],
         ], $annonces);
     }
 
     /**
-     * Conversations vues par le membre : son interlocuteur, son rôle, le dernier message et les non lus.
+     * Annonce complète : jamais la pièce ni le stockage de l'article.
      *
-     * @param list<Conversation>                                    $conversations
-     * @param array<int, array{dernier: ?Message, nonLus: int}>     $resumes       voir ConversationRepository::resumer
+     * @return array<string, mixed>
+     */
+    public function annonceDetail(Annonce $annonce, ?Utilisateur $visiteur): array
+    {
+        $article = $annonce->getArticle();
+        $this->chargerDetails([$article]);
+
+        return $this->annonces([$annonce], $visiteur)[0] + [
+            'categorie' => $this->categorie($article->getCategorie()),
+            'details' => array_diff_key($this->detailsArticle($article), ['isbn' => true, 'ean' => true]),
+            'photos' => array_map(static fn ($photo) => $photo->getChemin(), $article->getPhotos()->getValues()),
+            'refusReservation' => $this->acces->refusReservation($visiteur, $annonce),
+            'peutAnnuler' => null !== $visiteur && null !== $annonce->getAcheteur() && \in_array($visiteur, [$annonce->getVendeur(), $annonce->getAcheteur()], true)
+                && 'RESERVEE' === $annonce->getStatut()->value,
+        ];
+    }
+
+    /**
+     * @param list<Conversation>                                $conversations
+     * @param array<int, array{dernier: ?Message, nonLus: int}> $resumes
      *
      * @return list<array<string, mixed>>
      */
-    public function conversations(array $conversations, array $resumes, Utilisateur $membre): array
+    public function conversations(array $conversations, array $resumes, Utilisateur $moi): array
     {
-        $uniques = [];
-        foreach ($conversations as $conversation) {
-            $uniques[$conversation->getAnnonce()->getId()] = $conversation->getAnnonce();
-        }
         $annonces = [];
-        foreach ($this->annonces(array_values($uniques)) as $annonce) {
-            $annonces[$annonce['id']] = $annonce;
+        foreach ($conversations as $conversation) {
+            $annonces[$conversation->getAnnonce()->getId()] = $conversation->getAnnonce();
+        }
+        $resumesAnnonces = [];
+        foreach ($this->annonces(array_values($annonces), $moi) as $annonce) {
+            $resumesAnnonces[$annonce['id']] = $annonce;
         }
 
-        return array_map(function (Conversation $conversation) use ($annonces, $resumes, $membre) {
-            $estVendeur = $conversation->getAnnonce()->getArticle()->getProprietaire() === $membre;
+        return array_map(function (Conversation $conversation) use ($resumesAnnonces, $resumes, $moi) {
+            $vendeur = $conversation->getAnnonce()->getVendeur();
+            $estVendeur = $vendeur === $moi;
             $dernier = $resumes[$conversation->getId()]['dernier'] ?? null;
 
             return [
                 'id' => $conversation->getId(),
-                'annonce' => $annonces[$conversation->getAnnonce()->getId()],
+                'annonce' => $resumesAnnonces[$conversation->getAnnonce()->getId()],
                 'acheteur' => $this->membre($conversation->getAcheteur()),
+                'vendeur' => $this->membre($vendeur),
                 'estVendeur' => $estVendeur,
-                'interlocuteur' => $this->membre($estVendeur ? $conversation->getAcheteur() : $conversation->getAnnonce()->getArticle()->getProprietaire()),
-                'dernierMessage' => null === $dernier ? null : $this->message($dernier, $membre),
+                'interlocuteur' => $this->membre($estVendeur ? $conversation->getAcheteur() : $vendeur),
+                'dernierMessage' => null === $dernier ? null : $this->message($dernier, $moi),
                 'nonLus' => $resumes[$conversation->getId()]['nonLus'] ?? 0,
             ];
         }, $conversations);
@@ -161,268 +426,158 @@ final class Presentateur
     /**
      * @return array<string, mixed>
      */
-    public function message(Message $message, Utilisateur $membre): array
+    public function message(Message $message, ?Utilisateur $moi): array
     {
         return [
             'id' => $message->getId(),
             'contenu' => $message->getContenu(),
             'envoyeAt' => $message->getEnvoyeAt()->format(\DATE_ATOM),
-            'deMoi' => $message->getExpediteur() === $membre,
+            'expediteur' => $this->membre($message->getExpediteur()),
+            'deMoi' => $message->getExpediteur() === $moi,
             'lu' => null !== $message->getLuAt(),
         ];
     }
 
-    /**
-     * Prêts avec un résumé de leur article (photo, couleur, titre), en une requête par type de détail.
-     *
-     * @param list<Pret> $prets
-     *
-     * @return list<array<string, mixed>>
-     */
-    public function prets(array $prets): array
-    {
-        $resumes = [];
-        foreach ($this->articlesResumes(array_map(static fn (Pret $pret) => $pret->getArticle(), $prets)) as $resume) {
-            $resumes[$resume['id']] = array_intersect_key($resume, array_flip(['id', 'titre', 'infos', 'photo', 'couleur']));
-        }
-
-        return array_map(fn (Pret $pret) => $this->pret($pret) + ['article' => $resumes[$pret->getArticle()->getId()]], $prets);
-    }
+    // ---------------------------------------------------------------- Prêts
 
     /**
      * @return array<string, mixed>
      */
     public function pret(Pret $pret): array
     {
-        $prevue = $pret->getDateRetourPrevue();
-
         return [
             'id' => $pret->getId(),
             'emprunteur' => null === $pret->getEmprunteur() ? null : $this->membre($pret->getEmprunteur()),
             'emprunteurNom' => $pret->getEmprunteurNom(),
-            'datePret' => $pret->getDatePret()->format('Y-m-d'),
-            'dateRetourPrevue' => $prevue?->format('Y-m-d'),
-            'dateRetourReelle' => $pret->getDateRetourReelle()?->format('Y-m-d'),
             'note' => $pret->getNote(),
+            'datePret' => $pret->getDatePret()->format('Y-m-d'),
+            'dateRetourPrevue' => $pret->getDateRetourPrevue()?->format('Y-m-d'),
+            'dateRetourReelle' => $pret->getDateRetourReelle()?->format('Y-m-d'),
             'enCours' => $pret->estEnCours(),
-            // Négatif quand le retour prévu est dépassé
-            'joursRestants' => $pret->estEnCours() && null !== $prevue
-                ? (int) (new \DateTimeImmutable('today'))->diff($prevue)->format('%r%a')
-                : null,
+            'enRetard' => $pret->estEnRetard(),
         ];
     }
 
     /**
-     * @return array<string, mixed>
-     */
-    public function commentaire(Commentaire $commentaire, bool $peutSupprimer): array
-    {
-        return [
-            'id' => $commentaire->getId(),
-            'auteur' => $this->membre($commentaire->getAuteur()),
-            'contenu' => $commentaire->getContenu(),
-            'createdAt' => $commentaire->getCreatedAt()->format(\DATE_ATOM),
-            'peutSupprimer' => $peutSupprimer,
-        ];
-    }
-
-    /**
-     * @return array<string, mixed>
-     */
-    public function logementResume(Logement $logement, Utilisateur $utilisateur): array
-    {
-        $role = $logement->roleDe($utilisateur);
-
-        return [
-            'id' => $logement->getId(),
-            'nom' => $logement->getNom(),
-            'role' => $role instanceof RoleLogement ? $role->value : $role,
-            'nbCoproprietaires' => \count(array_filter(
-                $logement->getMembres()->toArray(),
-                static fn ($membre) => RoleLogement::COPROPRIETAIRE === $membre->getRole(),
-            )),
-        ];
-    }
-
-    /**
-     * @param list<Article> $articles
+     * @param list<Pret> $prets
      *
      * @return list<array<string, mixed>>
      */
-    public function articlesResumes(array $articles): array
+    public function prets(array $prets): array
     {
-        $details = $this->details($articles);
-
-        return array_map(function (Article $article) use ($details) {
-            $vetement = $details[DetailVetement::class][$article->getId()] ?? null;
-            $premierePhoto = $article->getPhotos()->first();
-
-            return [
-                'id' => $article->getId(),
-                'titre' => $article->getTitre(),
-                'infos' => $this->infos($article, $details, false),
-                'categorie' => $this->referentiels->nom($article->getCategorie()->getNom()),
-                'statut' => $article->getStatut()->value,
-                'estPersonnel' => $article->isEstPersonnel(),
-                'couleur' => $vetement?->getCouleurPrincipale()?->getCodeHex(),
-                'photo' => $premierePhoto ? $premierePhoto->getChemin() : null,
-                'stockageId' => $article->getStockage()?->getId(),
-                'emplacement' => $this->emplacement($article),
-            ];
-        }, $articles);
-    }
-
-    /**
-     * Fiche d'un article. Sans le droit voitEmplacement (visiteur, abonné), ni l'emplacement, ni le logement,
-     * ni le prêt en cours ne sont renvoyés.
-     *
-     * @param array{peutModifier: bool, peutChangerConfidentialite: bool, voitEmplacement: bool, peutCommenter: bool} $droits
-     *
-     * @return array<string, mixed>
-     */
-    public function articleDetail(Article $article, array $droits, ?Pret $pretEnCours = null): array
-    {
-        $peutModifier = $droits['peutModifier'];
-        $voitEmplacement = $droits['voitEmplacement'];
-        $details = $this->details([$article]);
-        $vetement = $details[DetailVetement::class][$article->getId()] ?? null;
-        $couleur = $vetement?->getCouleurPrincipale();
-        $stockage = $article->getStockage();
-        $photos = $article->getPhotos()->getValues();
-        $photoScan = array_values(array_filter($photos, static fn ($photo) => $photo->isEstImageScan()))[0] ?? null;
-
-        return [
-            'id' => $article->getId(),
-            'titre' => $article->getTitre(),
-            'infos' => $this->infos($article, $details, true),
-            'description' => $article->getDescription(),
-            'statut' => $article->getStatut()->value,
-            'categorie' => $this->referentiels->nom($article->getCategorie()->getNom()),
-            'categorieChemin' => $this->referentiels->chemin($article->getCategorie()),
-            'couleur' => null === $couleur ? null : ['nom' => $this->referentiels->nom($couleur->getNom()), 'codeHex' => $couleur->getCodeHex()],
-            'photos' => array_map(static fn ($photo) => $photo->getChemin(), $photos),
-            'dateScan' => $photoScan?->getCreatedAt()->format(\DATE_ATOM),
-            'voitEmplacement' => $voitEmplacement,
-            'emplacement' => null === $stockage || !$voitEmplacement ? null : [
-                'logement' => ['id' => $article->getLogement()->getId(), 'nom' => $article->getLogement()->getNom()],
-                'piece' => ['id' => $stockage->getPiece()->getId(), 'nom' => $stockage->getPiece()->getNom()],
-                'stockage' => ['id' => $stockage->getId(), 'nom' => $stockage->getNom()],
-            ],
-            'logementId' => $voitEmplacement ? $article->getLogement()->getId() : null,
-            'proprietaire' => $this->membre($article->getProprietaire()),
-            'etiquettes' => array_map(
-                static fn ($etiquette) => ['id' => $etiquette->getId(), 'nom' => $etiquette->getNom()],
-                $article->getEtiquettes()->getValues(),
-            ),
-            'estPersonnel' => $article->isEstPersonnel(),
-            'peutModifier' => $peutModifier,
-            'peutChangerConfidentialite' => $droits['peutChangerConfidentialite'],
-            'peutCommenter' => $droits['peutCommenter'],
-            'pretEnCours' => null === $pretEnCours || !$voitEmplacement ? null : $this->pret($pretEnCours),
-            'formulaire' => $peutModifier ? $this->formulaire($article, $details) : null,
-        ];
-    }
-
-    /**
-     * Valeurs brutes de l'article, pour pré-remplir le formulaire de modification.
-     *
-     * @param array<class-string, array<int, object>> $details
-     *
-     * @return array<string, mixed>
-     */
-    private function formulaire(Article $article, array $details): array
-    {
-        $id = $article->getId();
-        $vetement = $details[DetailVetement::class][$id] ?? null;
-        $livre = $details[DetailLivre::class][$id] ?? null;
-        $vinyle = $details[DetailVinyle::class][$id] ?? null;
-
-        return [
-            'titre' => $article->getTitre(),
-            'description' => $article->getDescription(),
-            'etat' => $article->getEtat()?->value,
-            'categorieId' => $article->getCategorie()->getId(),
-            'stockageId' => $article->getStockage()?->getId(),
-            'etiquetteIds' => array_map(static fn ($etiquette) => $etiquette->getId(), $article->getEtiquettes()->getValues()),
-            'vetement' => null === $vetement ? null : [
-                'marque' => $vetement->getMarque()?->getNom(),
-                'couleurId' => $vetement->getCouleurPrincipale()?->getId(),
-                'taille' => $vetement->getTaille(),
-                'matiere' => $vetement->getMatiere(),
-            ],
-            'livre' => null === $livre ? null : [
-                'isbn' => $livre->getIsbn(),
-                'auteur' => $livre->getAuteur(),
-                'editeur' => $livre->getEditeur(),
-                'nbPages' => $livre->getNbPages(),
-                'anneeParution' => $livre->getAnneeParution(),
-                'serie' => $livre->getSerie(),
-                'tome' => $livre->getTome(),
-            ],
-            'vinyle' => null === $vinyle ? null : [
-                'ean' => $vinyle->getEan(),
-                'artiste' => $vinyle->getArtiste(),
-                'label' => $vinyle->getLabel(),
-                'anneeSortie' => $vinyle->getAnneeSortie(),
-                'format' => $vinyle->getFormat()?->value,
-                'nbDisques' => $vinyle->getNbDisques(),
-            ],
-        ];
-    }
-
-    private function emplacement(Article $article): ?string
-    {
-        $stockage = $article->getStockage();
-
-        return null === $stockage ? null : $stockage->getPiece()->getNom().' › '.$stockage->getNom();
-    }
-
-    /**
-     * Ligne d'informations sous le titre, selon la famille de l'article.
-     * Version courte (cartes) : « COS · Bordeaux · M ». Version longue (fiche) : « COS · Laine mérinos · Taille M ».
-     *
-     * @param array<class-string, array<int, object>> $details
-     */
-    private function infos(Article $article, array $details, bool $complet): string
-    {
-        $id = $article->getId();
-        $morceaux = [];
-
-        if ($vetement = $details[DetailVetement::class][$id] ?? null) {
-            $morceaux = $complet
-                ? [$vetement->getMarque()?->getNom(), $vetement->getMatiere(), $vetement->getTaille() ? $this->referentiels->libelle('Taille %taille%', ['%taille%' => $vetement->getTaille()]) : null]
-                : [$vetement->getMarque()?->getNom(), $this->referentiels->nom($vetement->getCouleurPrincipale()?->getNom()), $vetement->getTaille()];
-        } elseif ($livre = $details[DetailLivre::class][$id] ?? null) {
-            $morceaux = [$livre->getAuteur(), $livre->getEditeur(), $complet ? $livre->getAnneeParution() : null];
-        } elseif ($vinyle = $details[DetailVinyle::class][$id] ?? null) {
-            $morceaux = [$vinyle->getArtiste(), $vinyle->getLabel(), $complet ? $vinyle->getAnneeSortie() : null];
+        $articles = [];
+        foreach ($this->articles(array_map(static fn (Pret $p) => $p->getArticle(), $prets)) as $resume) {
+            $articles[$resume['id']] = $resume;
         }
 
-        $morceaux = array_filter($morceaux, static fn ($morceau) => null !== $morceau && '' !== $morceau);
+        return array_map(fn (Pret $pret) => $this->pret($pret) + ['article' => $articles[$pret->getArticle()->getId()]], $prets);
+    }
 
-        return [] === $morceaux ? $this->referentiels->nom($article->getCategorie()->getNom()) : implode(' · ', $morceaux);
+    // ---------------------------------------------------------------- Looks
+
+    /**
+     * @param array<int, array{likes: int, aime: bool, commentaires: int}> $compteurs par identifiant de look
+     * @param list<Look>                                                  $looks
+     *
+     * @return list<array<string, mixed>>
+     */
+    public function looks(array $looks, ?Utilisateur $visiteur, array $compteurs = []): array
+    {
+        $tous = [];
+        foreach ($looks as $look) {
+            foreach ($look->getArticles() as $article) {
+                $tous[$article->getId()] = $article;
+            }
+        }
+        $resumes = [];
+        foreach ($this->articles(array_values($tous)) as $resume) {
+            $resumes[$resume['id']] = array_diff_key($resume, ['proprietaire' => true]);
+        }
+
+        return array_map(fn (Look $look) => [
+            'id' => $look->getId(),
+            'titre' => $look->getTitre(),
+            'statut' => $look->getStatut()->value,
+            'motifBrouillon' => $visiteur === $look->getCreateur() ? $look->getMotifBrouillon() : null,
+            'createdAt' => $look->getCreatedAt()->format(\DATE_ATOM),
+            'publieAt' => $look->getPublieAt()?->format(\DATE_ATOM),
+            'createur' => $this->membre($look->getCreateur()),
+            'relation' => $this->relation($visiteur, $look->getCreateur()),
+            'estAMoi' => $visiteur === $look->getCreateur(),
+            'articles' => array_map(static fn (Article $a) => $resumes[$a->getId()], $look->getArticles()->getValues()),
+            'nbArticles' => $look->getArticles()->count(),
+            'nbLikes' => $compteurs[$look->getId()]['likes'] ?? 0,
+            'aime' => $compteurs[$look->getId()]['aime'] ?? false,
+            'nbCommentaires' => $compteurs[$look->getId()]['commentaires'] ?? 0,
+            'peutCommenter' => $this->acces->peutCommenterLook($visiteur, $look),
+        ], $looks);
+    }
+
+    // ---------------------------------------------------------------- Social
+
+    /**
+     * @return array<string, mixed>
+     */
+    public function commentaire(Commentaire $commentaire, ?Utilisateur $visiteur): array
+    {
+        $auteur = $commentaire->getAuteur();
+
+        return [
+            'id' => $commentaire->getId(),
+            'auteur' => $this->membre($auteur),
+            'contenu' => $commentaire->getContenu(),
+            'createdAt' => $commentaire->getCreatedAt()->format(\DATE_ATOM),
+            'peutSupprimer' => null !== $visiteur && ($visiteur === $auteur || $visiteur === $commentaire->getProprietaireCible() || $visiteur->estAdmin()),
+            'peutSignaler' => null !== $visiteur && $visiteur !== $auteur,
+        ];
     }
 
     /**
-     * Charge en une requête par type les détails (vêtement, livre, vinyle) des articles.
+     * @return array<string, mixed>
+     */
+    public function notification(Notification $notification): array
+    {
+        return [
+            'id' => $notification->getId(),
+            'type' => $notification->getType()->value,
+            'acteur' => null === $notification->getActeur() ? null : $this->membre($notification->getActeur()),
+            'donnees' => $notification->getDonnees(),
+            'createdAt' => $notification->getCreatedAt()->format(\DATE_ATOM),
+            'lue' => null !== $notification->getLueAt(),
+        ];
+    }
+
+    // ---------------------------------------------------------------- Outils
+
+    /**
+     * Charge en une requête par type les détails (vêtement, livre, vinyle) des articles pas encore chargés.
      *
      * @param list<Article> $articles
-     *
-     * @return array<class-string, array<int, object>> détails par classe puis par identifiant d'article
      */
-    private function details(array $articles): array
+    private function chargerDetails(array $articles): void
     {
-        $details = [];
+        $manquants = array_values(array_filter(
+            $articles,
+            fn (Article $a) => null !== $a->getId() && !isset($this->details['charges'][$a->getId()]),
+        ));
+        if ([] === $manquants) {
+            return;
+        }
         foreach ([DetailVetement::class, DetailLivre::class, DetailVinyle::class] as $classe) {
-            $details[$classe] = [];
-            if ([] === $articles) {
-                continue;
-            }
-            foreach ($this->em->getRepository($classe)->findBy(['article' => $articles]) as $detail) {
-                $details[$classe][$detail->getArticle()->getId()] = $detail;
+            foreach ($this->em->getRepository($classe)->findBy(['article' => $manquants]) as $detail) {
+                $this->details[$classe][$detail->getArticle()->getId()] = $detail;
             }
         }
+        foreach ($manquants as $article) {
+            $this->details['charges'][$article->getId()] = true;
+        }
+    }
 
-        return $details;
+    /**
+     * Oublie les détails chargés (après une modification d'article dans la même requête).
+     */
+    public function oublierDetails(): void
+    {
+        $this->details = [DetailVetement::class => [], DetailLivre::class => [], DetailVinyle::class => []];
     }
 }

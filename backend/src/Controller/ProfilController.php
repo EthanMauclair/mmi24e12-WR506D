@@ -2,339 +2,313 @@
 
 namespace App\Controller;
 
+use App\Api\Pagination;
 use App\Api\Presentateur;
 use App\Entity\Abonnement;
 use App\Entity\Utilisateur;
 use App\Enum\StatutAbonnement;
+use App\Enum\StatutLook;
+use App\Enum\TypeNotification;
 use App\Repository\AbonnementRepository;
+use App\Repository\AnnonceRepository;
 use App\Repository\ArticleRepository;
-use App\Repository\PretRepository;
+use App\Repository\LookRepository;
+use App\Repository\NotificationRepository;
 use App\Repository\UtilisateurRepository;
-use App\Security\Voter\ProfilVoter;
-use App\Service\Photo\PhotoInvalideException;
-use App\Service\Photo\TraitementPhoto;
-use App\Service\Social\Relations;
-use App\Service\Statistiques\StatistiquesMembre;
+use App\Service\Acces;
+use App\Service\Notifieur;
 use Doctrine\ORM\EntityManagerInterface;
-use Symfony\Bridge\Doctrine\Attribute\MapEntity;
-use Symfony\Component\HttpFoundation\File\UploadedFile;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
-use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Routing\Attribute\Route;
-use Symfony\Component\Security\Http\Attribute\CurrentUser;
-use Symfony\Component\Security\Http\Attribute\IsGranted;
-use Symfony\Component\Validator\Validator\ValidatorInterface;
 
 /**
- * Réseau social : recherche de membres, profils, abonnements, demandes et amis.
- * Les routes de consultation (GET) sont ouvertes aux visiteurs sans compte (voir security.yaml).
+ * Section 7 du contrat : profils, rubriques (En vente, Collection, Looks), abonnements, abonnés et fil.
  */
 #[Route('/api')]
 final class ProfilController extends ApiController
 {
-    private const PSEUDO = '[a-zA-Z0-9._-]+';
+    private const PSEUDO = '[a-z0-9._-]{1,30}';
 
     public function __construct(
         private readonly Presentateur $presentateur,
-        private readonly Relations $relations,
+        private readonly EntityManagerInterface $em,
+        private readonly UtilisateurRepository $utilisateurs,
         private readonly AbonnementRepository $abonnements,
-        private readonly PretRepository $prets,
+        private readonly Acces $acces,
+        private readonly Notifieur $notifieur,
+        private readonly NotificationRepository $notifications,
     ) {
     }
 
-    #[Route('/membres', name: 'api_membres', methods: ['GET'])]
-    public function rechercher(Request $request, UtilisateurRepository $utilisateurs, #[CurrentUser] ?Utilisateur $visiteur): JsonResponse
+    /**
+     * Recherche par nom d'utilisateur : un compte privé ne renvoie que son nom (et sa photo).
+     */
+    #[Route('/profils', name: 'api_profils', methods: ['GET'])]
+    public function rechercher(Request $request): JsonResponse
     {
+        $visiteur = $this->moiOuVisiteur();
         $texte = trim((string) $request->query->get('q', ''));
-        if (mb_strlen($texte) < 2) {
-            return $this->json([]);
+        if ('' === $texte) {
+            return $this->json(['elements' => [], 'total' => 0, 'page' => 1, 'pages' => 1]);
         }
 
-        // Avec la relation du visiteur connecté, pour afficher le bon bouton (S'abonner, Abonné, Demande envoyée)
-        return $this->json(array_map(fn (Utilisateur $membre) => $this->presentateur->membre($membre) + [
-            'estMoi' => $membre === $visiteur,
-            'abonnement' => $this->relations->abonnement($visiteur, $membre)?->getStatut()->value,
-        ], $utilisateurs->rechercher($texte)));
-    }
-
-    /**
-     * Statistiques de « Mon espace » : articles, prêts, ventes et activité sociale du membre connecté.
-     */
-    #[Route('/moi/statistiques', name: 'api_moi_statistiques', methods: ['GET'])]
-    public function statistiques(#[CurrentUser] Utilisateur $utilisateur, StatistiquesMembre $statistiques): JsonResponse
-    {
-        return $this->json($statistiques->calculer($utilisateur));
+        return $this->json(Pagination::paginer(
+            $this->utilisateurs->requeteRecherche($texte),
+            self::page($request),
+            fn (array $membres) => array_map(fn (Utilisateur $m) => $this->presentateur->membre($m) + [
+                'relation' => $this->presentateur->relation($visiteur, $m),
+            ], $membres),
+        ));
     }
 
     #[Route('/profils/{pseudo}', name: 'api_profil', requirements: ['pseudo' => self::PSEUDO], methods: ['GET'])]
-    public function profil(
-        #[MapEntity(mapping: ['pseudo' => 'pseudo'])] Utilisateur $membre,
-        #[CurrentUser] ?Utilisateur $visiteur,
-        ArticleRepository $articles,
-    ): JsonResponse {
-        return $this->json($this->presenterProfil($membre, $visiteur, $articles));
+    public function voir(string $pseudo): JsonResponse
+    {
+        $visiteur = $this->moiOuVisiteur();
+        $membre = $this->profil($pseudo, $visiteur);
+        $voitContenu = $this->acces->voitContenu($visiteur, $membre);
+        $compteurs = $this->abonnements->compter($membre);
+
+        return $this->json($this->presentateur->membre($membre) + [
+            'bio' => $voitContenu ? $membre->getBio() : null,
+            'relation' => $this->presentateur->relation($visiteur, $membre),
+            'estMoi' => $visiteur === $membre,
+            'voitContenu' => $voitContenu,
+            'nbAbonnes' => $compteurs['abonnes'],
+            'nbAbonnements' => $compteurs['abonnements'],
+            'peutSignaler' => null !== $visiteur && $visiteur !== $membre,
+        ]);
     }
 
-    #[Route('/profils/{pseudo}/articles', name: 'api_profil_articles', requirements: ['pseudo' => self::PSEUDO], methods: ['GET'])]
-    #[IsGranted(ProfilVoter::VOIR_CONTENU, 'membre')]
-    public function articles(#[MapEntity(mapping: ['pseudo' => 'pseudo'])] Utilisateur $membre, ArticleRepository $articles): JsonResponse
+    #[Route('/profils/{pseudo}/en-vente', name: 'api_profil_en_vente', requirements: ['pseudo' => self::PSEUDO], methods: ['GET'])]
+    public function enVente(string $pseudo, Request $request, AnnonceRepository $annonces): JsonResponse
     {
-        return $this->json($this->presentateur->articlesDuProfil($articles->findDuProfil($membre)));
-    }
+        $visiteur = $this->moiOuVisiteur();
+        $membre = $this->contenuVisible($pseudo, $visiteur);
 
-    /**
-     * Abonnés acceptés. Sur son propre profil, on voit en plus lesquels sont des amis.
-     */
-    #[Route('/profils/{pseudo}/abonnes', name: 'api_profil_abonnes', requirements: ['pseudo' => self::PSEUDO], methods: ['GET'])]
-    #[IsGranted(ProfilVoter::VOIR_CONTENU, 'membre')]
-    public function abonnes(#[MapEntity(mapping: ['pseudo' => 'pseudo'])] Utilisateur $membre, #[CurrentUser] ?Utilisateur $visiteur): JsonResponse
-    {
-        $estMoi = $visiteur === $membre;
-
-        return $this->json(array_map(
-            fn (Abonnement $abonnement) => $this->presentateur->membre($abonnement->getAbonne())
-                + ($estMoi ? ['estAmi' => $abonnement->isEstAmi()] : []),
-            $this->abonnements->findAbonnes($membre),
+        return $this->json(Pagination::paginer(
+            $annonces->requeteEnVente($membre, self::entier($request->query->get('categorie'))),
+            self::page($request),
+            fn (array $liste) => $this->presentateur->annonces($liste, $visiteur),
         ));
     }
 
-    #[Route('/profils/{pseudo}/abonnements', name: 'api_profil_abonnements', requirements: ['pseudo' => self::PSEUDO], methods: ['GET'])]
-    #[IsGranted(ProfilVoter::VOIR_CONTENU, 'membre')]
-    public function abonnementsDuMembre(#[MapEntity(mapping: ['pseudo' => 'pseudo'])] Utilisateur $membre): JsonResponse
+    #[Route('/profils/{pseudo}/collection', name: 'api_profil_collection', requirements: ['pseudo' => self::PSEUDO], methods: ['GET'])]
+    public function collection(string $pseudo, Request $request, ArticleRepository $articles): JsonResponse
     {
-        return $this->json(array_map(
-            fn (Abonnement $abonnement) => $this->presentateur->membre($abonnement->getSuivi()),
-            $this->abonnements->findAbonnements($membre),
+        $visiteur = $this->moiOuVisiteur();
+        $membre = $this->contenuVisible($pseudo, $visiteur);
+
+        return $this->json(Pagination::paginer(
+            $articles->requeteCollection($membre, self::entier($request->query->get('categorie'))),
+            self::page($request),
+            fn (array $liste) => $this->presentateur->articles($liste, $visiteur),
         ));
     }
 
-    /**
-     * S'abonne au membre : abonnement immédiat pour un profil public, demande en attente pour un profil privé.
-     */
+    #[Route('/profils/{pseudo}/looks', name: 'api_profil_looks', requirements: ['pseudo' => self::PSEUDO], methods: ['GET'])]
+    public function looks(string $pseudo, Request $request, LookRepository $looks): JsonResponse
+    {
+        $visiteur = $this->moiOuVisiteur();
+        $membre = $this->contenuVisible($pseudo, $visiteur);
+
+        return $this->json(Pagination::paginer(
+            $looks->requeteDuMembre($membre, StatutLook::PUBLIE),
+            self::page($request),
+            fn (array $liste) => $this->presentateur->looks($liste, $visiteur, $looks->compteurs($liste, $visiteur)),
+        ));
+    }
+
+    // ---------------------------------------------------------------- Abonnements
+
     #[Route('/profils/{pseudo}/abonnement', name: 'api_profil_abonner', requirements: ['pseudo' => self::PSEUDO], methods: ['POST'])]
-    public function abonner(
-        #[MapEntity(mapping: ['pseudo' => 'pseudo'])] Utilisateur $membre,
-        #[CurrentUser] Utilisateur $utilisateur,
-        ValidatorInterface $validator,
-        EntityManagerInterface $em,
-        ArticleRepository $articles,
-    ): JsonResponse {
-        if (null === $this->abonnements->entre($utilisateur, $membre)) {
-            $abonnement = (new Abonnement())->setAbonne($utilisateur)->setSuivi($membre);
-            $messages = $this->messagesParChamp($validator->validate($abonnement));
-            if ([] !== $messages) {
-                return $this->reponseInvalide($messages);
-            }
-            $em->persist($abonnement);
-            $em->flush();
+    public function abonner(string $pseudo): JsonResponse
+    {
+        $moi = $this->moi();
+        $membre = $this->profil($pseudo, $moi);
+        if ($membre === $moi) {
+            throw $this->regle('Tu ne peux pas t\'abonner à toi-même.');
         }
+        if (null !== $this->abonnements->entre($moi, $membre)) {
+            throw $this->regle('Tu es déjà abonné à ce profil, ou ta demande est en attente.');
+        }
+        $abonnement = (new Abonnement())->setAbonne($moi)->setSuivi($membre);
+        $this->valider($abonnement);
+        $this->em->persist($abonnement);
+        $this->em->flush();
+        $this->notifieur->notifier(
+            $membre,
+            StatutAbonnement::EN_ATTENTE === $abonnement->getStatut() ? TypeNotification::DEMANDE_ABONNEMENT : TypeNotification::ABONNEMENT_ACCEPTE,
+            $moi,
+            ['abonnementId' => $abonnement->getId()],
+        );
+        $this->em->flush();
+        $this->acces->oublier();
 
-        return $this->json($this->presenterProfil($membre, $utilisateur, $articles), Response::HTTP_CREATED);
+        return $this->cree(['relation' => $this->presentateur->relation($moi, $membre), 'statut' => $abonnement->getStatut()->value]);
     }
 
-    /**
-     * Se désabonne, ou annule une demande en attente.
-     */
     #[Route('/profils/{pseudo}/abonnement', name: 'api_profil_desabonner', requirements: ['pseudo' => self::PSEUDO], methods: ['DELETE'])]
-    public function desabonner(
-        #[MapEntity(mapping: ['pseudo' => 'pseudo'])] Utilisateur $membre,
-        #[CurrentUser] Utilisateur $utilisateur,
-        EntityManagerInterface $em,
-        ArticleRepository $articles,
-    ): JsonResponse {
-        if (null !== $abonnement = $this->abonnements->entre($utilisateur, $membre)) {
-            $em->remove($abonnement);
-            $em->flush();
+    public function desabonner(string $pseudo): JsonResponse
+    {
+        $moi = $this->moi();
+        $abonnement = $this->abonnements->entre($moi, $this->profil($pseudo, $moi));
+        if (null === $abonnement) {
+            throw $this->introuvable('Tu n\'es pas abonné à ce profil.');
         }
+        $this->notifications->retirer($abonnement->getSuivi(), TypeNotification::DEMANDE_ABONNEMENT->value, ['abonnementId' => $abonnement->getId()]);
+        $this->em->remove($abonnement);
+        $this->em->flush();
 
-        return $this->json($this->presenterProfil($membre, $utilisateur, $articles));
+        return $this->vide();
     }
 
     /**
-     * Modifie son profil. Un profil qui devient public accepte toutes les demandes en attente.
+     * Mes abonnés : les amis d'abord.
      */
-    #[Route('/moi/profil', name: 'api_moi_profil', methods: ['PUT'])]
-    public function modifierProfil(
-        Request $request,
-        #[CurrentUser] Utilisateur $utilisateur,
-        ValidatorInterface $validator,
-        EntityManagerInterface $em,
-    ): JsonResponse {
-        $donnees = $this->lireJson($request);
-        $texte = static fn (string $cle): ?string => \is_string($donnees[$cle] ?? null) && '' !== trim($donnees[$cle]) ? trim($donnees[$cle]) : null;
+    #[Route('/moi/abonnes', name: 'api_moi_abonnes', methods: ['GET'])]
+    public function mesAbonnes(Request $request): JsonResponse
+    {
+        $moi = $this->moi();
+        $compteurs = $this->abonnements->compter($moi);
 
-        if (\array_key_exists('estPrive', $donnees) && !\is_bool($donnees['estPrive'])) {
-            return $this->reponseInvalide(['estPrive' => 'Cette valeur doit être vraie ou fausse.']);
-        }
-        $devientPublic = $utilisateur->isEstPrive() && false === ($donnees['estPrive'] ?? true);
-
-        $utilisateur
-            ->setPseudo($texte('pseudo') ?? '')
-            ->setPrenom($texte('prenom'))
-            ->setNom($texte('nom'))
-            ->setBio($texte('bio'))
-            ->setEstPrive($donnees['estPrive'] ?? $utilisateur->isEstPrive());
-
-        $messages = $this->messagesParChamp($validator->validate($utilisateur));
-        if ([] !== $messages) {
-            // L'utilisateur est l'utilisateur de la session : on annule les changements refusés
-            $em->refresh($utilisateur);
-
-            return $this->reponseInvalide($messages);
-        }
-
-        if ($devientPublic) {
-            $this->abonnements->accepterDemandes($utilisateur);
-        }
-        $em->flush();
-
-        return $this->json($this->presentateur->utilisateur($utilisateur));
-    }
-
-    /**
-     * Change la photo de profil (`photo`, multipart) : réduite et convertie en JPEG comme les photos d'articles.
-     */
-    #[Route('/moi/avatar', name: 'api_moi_avatar', methods: ['POST'])]
-    public function changerAvatar(
-        Request $request,
-        #[CurrentUser] Utilisateur $utilisateur,
-        TraitementPhoto $photos,
-        EntityManagerInterface $em,
-    ): JsonResponse {
-        $fichier = $request->files->get('photo');
-        if (!$fichier instanceof UploadedFile) {
-            return $this->reponseInvalide(['photo' => 'Choisissez une photo.']);
-        }
-
-        try {
-            $utilisateur->setAvatar($photos->enregistrer($fichier));
-        } catch (PhotoInvalideException $e) {
-            return $this->reponseInvalide(['photo' => $e->getMessage()]);
-        }
-        $em->flush();
-
-        return $this->json($this->presentateur->membre($utilisateur));
+        return $this->json(Pagination::liste(
+            $this->abonnements->findAbonnes($moi),
+            self::page($request),
+            fn (array $liste) => array_map(fn (Abonnement $a) => $this->presentateur->membre($a->getAbonne()) + ['estAmi' => $a->isEstAmi()], $liste),
+        ) + ['nbDemandes' => $compteurs['demandes']]);
     }
 
     #[Route('/moi/demandes', name: 'api_moi_demandes', methods: ['GET'])]
-    public function demandes(#[CurrentUser] Utilisateur $utilisateur): JsonResponse
+    public function mesDemandes(Request $request): JsonResponse
     {
-        return $this->json(array_map(
-            fn (Abonnement $demande) => ['id' => $demande->getId(), 'membre' => $this->presentateur->membre($demande->getAbonne())],
-            $this->abonnements->findDemandesRecues($utilisateur),
+        $moi = $this->moi();
+
+        return $this->json(Pagination::liste(
+            $this->abonnements->findDemandesRecues($moi),
+            self::page($request),
+            fn (array $liste) => array_map(fn (Abonnement $a) => [
+                'id' => $a->getId(),
+                'membre' => $this->presentateur->membre($a->getAbonne()),
+                'createdAt' => $a->getCreatedAt()->format(\DATE_ATOM),
+            ], $liste),
         ));
     }
 
     #[Route('/moi/demandes/{id}/acceptation', name: 'api_moi_demande_accepter', requirements: ['id' => '\d+'], methods: ['POST'])]
-    public function accepterDemande(
-        #[MapEntity(id: 'id')] Abonnement $demande,
-        #[CurrentUser] Utilisateur $utilisateur,
-        EntityManagerInterface $em,
-    ): JsonResponse {
-        $this->verifierDemandeRecue($demande, $utilisateur);
+    public function accepterDemande(int $id): JsonResponse
+    {
+        $moi = $this->moi();
+        $demande = $this->maDemande($id, $moi);
         $demande->accepter();
-        $em->flush();
+        $this->notifications->retirer($moi, TypeNotification::DEMANDE_ABONNEMENT->value, ['abonnementId' => $demande->getId()]);
+        $this->notifieur->notifier($demande->getAbonne(), TypeNotification::ABONNEMENT_ACCEPTE, $moi, ['accepte' => true]);
+        $this->em->flush();
 
-        return new JsonResponse(null, Response::HTTP_NO_CONTENT);
+        return $this->json($this->presentateur->membre($demande->getAbonne()) + ['estAmi' => false]);
     }
 
     #[Route('/moi/demandes/{id}', name: 'api_moi_demande_refuser', requirements: ['id' => '\d+'], methods: ['DELETE'])]
-    public function refuserDemande(
-        #[MapEntity(id: 'id')] Abonnement $demande,
-        #[CurrentUser] Utilisateur $utilisateur,
-        EntityManagerInterface $em,
-    ): JsonResponse {
-        $this->verifierDemandeRecue($demande, $utilisateur);
-        $em->remove($demande);
-        $em->flush();
-
-        return new JsonResponse(null, Response::HTTP_NO_CONTENT);
-    }
-
-    /**
-     * Choisit un abonné comme ami (ou le retire de ses amis).
-     */
-    #[Route('/moi/abonnes/{pseudo}', name: 'api_moi_abonne_ami', requirements: ['pseudo' => self::PSEUDO], methods: ['PUT'])]
-    public function changerAmi(
-        #[MapEntity(mapping: ['pseudo' => 'pseudo'])] Utilisateur $abonne,
-        #[CurrentUser] Utilisateur $utilisateur,
-        Request $request,
-        EntityManagerInterface $em,
-    ): JsonResponse {
-        $donnees = $this->lireJson($request);
-        if (!\is_bool($donnees['estAmi'] ?? null)) {
-            return $this->reponseInvalide(['estAmi' => 'Cette valeur doit être vraie ou fausse.']);
-        }
-
-        $abonnement = $this->abonnements->entre($abonne, $utilisateur);
-        if (StatutAbonnement::ACCEPTE !== $abonnement?->getStatut()) {
-            return $this->reponseInvalide(['estAmi' => 'Seul un de vos abonnés peut être choisi comme ami.']);
-        }
-        $abonnement->setEstAmi($donnees['estAmi']);
-        $em->flush();
-
-        return $this->json($this->presentateur->membre($abonne) + ['estAmi' => $abonnement->isEstAmi()]);
-    }
-
-    /**
-     * Retire un abonné : il ne suit plus le membre (et n'est plus son ami).
-     */
-    #[Route('/moi/abonnes/{pseudo}', name: 'api_moi_abonne_retirer', requirements: ['pseudo' => self::PSEUDO], methods: ['DELETE'])]
-    public function retirerAbonne(
-        #[MapEntity(mapping: ['pseudo' => 'pseudo'])] Utilisateur $abonne,
-        #[CurrentUser] Utilisateur $utilisateur,
-        EntityManagerInterface $em,
-    ): JsonResponse {
-        if (null !== $abonnement = $this->abonnements->entre($abonne, $utilisateur)) {
-            $em->remove($abonnement);
-            $em->flush();
-        }
-
-        return new JsonResponse(null, Response::HTTP_NO_CONTENT);
-    }
-
-    private function verifierDemandeRecue(Abonnement $demande, Utilisateur $utilisateur): void
+    public function refuserDemande(int $id): JsonResponse
     {
-        if ($demande->getSuivi() !== $utilisateur || StatutAbonnement::EN_ATTENTE !== $demande->getStatut()) {
-            throw $this->createNotFoundException('Cette demande d\'abonnement n\'existe plus.');
-        }
+        $moi = $this->moi();
+        $demande = $this->maDemande($id, $moi);
+        $this->notifications->retirer($moi, TypeNotification::DEMANDE_ABONNEMENT->value, ['abonnementId' => $demande->getId()]);
+        $this->em->remove($demande);
+        $this->em->flush();
+
+        return $this->vide();
     }
 
-    /**
-     * @return array<string, mixed>
-     */
-    private function presenterProfil(Utilisateur $membre, ?Utilisateur $visiteur, ArticleRepository $articles): array
+    #[Route('/moi/abonnes/{pseudo}/ami', name: 'api_moi_ami_ajouter', requirements: ['pseudo' => self::PSEUDO], methods: ['PUT'])]
+    public function promouvoir(string $pseudo): JsonResponse
     {
-        $estMoi = $visiteur === $membre;
-        $compteurs = $this->abonnements->compter($membre);
-        $abonnement = $this->relations->abonnement($visiteur, $membre);
-        $reciproque = null === $visiteur ? null : $this->relations->abonnement($membre, $visiteur);
-        $peutVoirContenu = $this->relations->peutVoirContenu($visiteur, $membre);
+        $abonnement = $this->monAbonne($pseudo);
+        $abonnement->setEstAmi(true);
+        $this->em->flush();
 
-        return $this->presentateur->membre($membre) + [
-            'prenom' => $membre->getPrenom(),
-            'nom' => $membre->getNom(),
-            'bio' => $membre->getBio(),
-            'peutVoirContenu' => $peutVoirContenu,
-            'compteurs' => [
-                // Le nombre d'articles d'un profil privé n'est montré qu'à ceux qui peuvent les voir
-                'articles' => $peutVoirContenu ? $articles->compterDuProfil($membre) : null,
-                'abonnes' => $compteurs['abonnes'],
-                'abonnements' => $compteurs['abonnements'],
-            ],
-            'relation' => [
-                'estMoi' => $estMoi,
-                'abonnement' => $abonnement?->getStatut()->value,
-                // Le membre m'a choisi comme ami : je peux commenter ses articles
-                'estAmi' => true === $abonnement?->isEstAmi(),
-                'mEstAbonne' => StatutAbonnement::ACCEPTE === $reciproque?->getStatut(),
-            ],
-            'moi' => $estMoi ? [
-                'demandes' => $compteurs['demandes'],
-                'amis' => $compteurs['amis'],
-                'pretsEnCours' => $this->prets->compterEnCours($membre),
-            ] : null,
-        ];
+        return $this->json($this->presentateur->membre($abonnement->getAbonne()) + ['estAmi' => true]);
+    }
+
+    #[Route('/moi/abonnes/{pseudo}/ami', name: 'api_moi_ami_retirer', requirements: ['pseudo' => self::PSEUDO], methods: ['DELETE'])]
+    public function retirerAmi(string $pseudo): JsonResponse
+    {
+        $abonnement = $this->monAbonne($pseudo);
+        $abonnement->setEstAmi(false);
+        $this->em->flush();
+
+        return $this->json($this->presentateur->membre($abonnement->getAbonne()) + ['estAmi' => false]);
+    }
+
+    #[Route('/moi/abonnes/{pseudo}', name: 'api_moi_abonne_supprimer', requirements: ['pseudo' => self::PSEUDO], methods: ['DELETE'])]
+    public function supprimerAbonne(string $pseudo): JsonResponse
+    {
+        $this->em->remove($this->monAbonne($pseudo));
+        $this->em->flush();
+
+        return $this->vide();
+    }
+
+    // ---------------------------------------------------------------- Fil
+
+    /**
+     * Fil des comptes que je suis : looks publiés ou nouveaux articles, du plus récent au plus ancien.
+     */
+    #[Route('/fil', name: 'api_fil', methods: ['GET'])]
+    public function fil(Request $request, LookRepository $looks, ArticleRepository $articles): JsonResponse
+    {
+        $moi = $this->moi();
+        $suitQuelquUn = $this->abonnements->compter($moi)['abonnements'] > 0;
+
+        $page = 'articles' === $request->query->get('rubrique')
+            ? Pagination::paginer($articles->requeteFil($moi), self::page($request), fn (array $l) => $this->presentateur->articles($l, $moi))
+            : Pagination::paginer($looks->requeteFil($moi), self::page($request), fn (array $l) => $this->presentateur->looks($l, $moi, $looks->compteurs($l, $moi)));
+
+        return $this->json($page + ['suitQuelquUn' => $suitQuelquUn]);
+    }
+
+    // ---------------------------------------------------------------- Outils
+
+    private function profil(string $pseudo, ?Utilisateur $visiteur): Utilisateur
+    {
+        $membre = $this->utilisateurs->parPseudo($pseudo);
+        if (null === $membre || !$this->acces->voitProfil($visiteur, $membre)) {
+            throw $this->introuvable('Ce profil est introuvable.');
+        }
+
+        return $membre;
+    }
+
+    private function contenuVisible(string $pseudo, ?Utilisateur $visiteur): Utilisateur
+    {
+        $membre = $this->profil($pseudo, $visiteur);
+        if (!$this->acces->voitContenu($visiteur, $membre)) {
+            throw $this->introuvable('Ce compte est privé.');
+        }
+
+        return $membre;
+    }
+
+    private function maDemande(int $id, Utilisateur $moi): Abonnement
+    {
+        $demande = $this->abonnements->find($id);
+        if (null === $demande || $demande->getSuivi() !== $moi || StatutAbonnement::EN_ATTENTE !== $demande->getStatut()) {
+            throw $this->introuvable('Cette demande est introuvable.');
+        }
+
+        return $demande;
+    }
+
+    private function monAbonne(string $pseudo): Abonnement
+    {
+        $moi = $this->moi();
+        $abonne = $this->utilisateurs->parPseudo($pseudo);
+        $abonnement = null === $abonne ? null : $this->abonnements->entre($abonne, $moi);
+        if (null === $abonnement || StatutAbonnement::ACCEPTE !== $abonnement->getStatut()) {
+            throw $this->introuvable('Ce membre n\'est pas ton abonné.');
+        }
+
+        return $abonnement;
     }
 }

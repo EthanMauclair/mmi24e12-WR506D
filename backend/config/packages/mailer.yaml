@@ -1,0 +1,7 @@
+framework:
+    mailer:
+        dsn: '%env(MAILER_DSN)%'
+        envelope:
+            sender: 'ne-pas-repondre@penderie.fr'
+        headers:
+            From: 'Penderie <ne-pas-repondre@penderie.fr>'

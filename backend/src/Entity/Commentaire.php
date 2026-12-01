@@ -7,6 +7,9 @@ use Doctrine\ORM\Mapping as ORM;
 use Symfony\Component\Validator\Constraints as Assert;
 use Symfony\Component\Validator\Context\ExecutionContextInterface;
 
+/**
+ * Commentaire sur un look publié OU sur un article de la Collection.
+ */
 #[ORM\Entity(repositoryClass: CommentaireRepository::class)]
 class Commentaire
 {
@@ -17,19 +20,18 @@ class Commentaire
 
     #[ORM\ManyToOne]
     #[ORM\JoinColumn(nullable: false, onDelete: 'CASCADE')]
-    #[Assert\NotNull]
     private ?Utilisateur $auteur = null;
 
     #[ORM\ManyToOne]
-    #[ORM\JoinColumn(onDelete: 'CASCADE')]
+    #[ORM\JoinColumn(nullable: true, onDelete: 'CASCADE')]
     private ?Article $article = null;
 
     #[ORM\ManyToOne]
-    #[ORM\JoinColumn(onDelete: 'CASCADE')]
-    private ?Tenue $tenue = null;
+    #[ORM\JoinColumn(nullable: true, onDelete: 'CASCADE')]
+    private ?Look $look = null;
 
     #[ORM\Column(length: 1000)]
-    #[Assert\NotBlank]
+    #[Assert\NotBlank(message: 'Écris un commentaire.')]
     #[Assert\Length(max: 1000)]
     private ?string $contenu = null;
 
@@ -44,16 +46,15 @@ class Commentaire
     #[Assert\Callback]
     public function validerCible(ExecutionContextInterface $context): void
     {
-        if ((null === $this->article) === (null === $this->tenue)) {
-            $context->buildViolation('Un commentaire porte soit sur un article, soit sur une tenue.')
-                ->addViolation();
+        if ((null === $this->article) === (null === $this->look)) {
+            $context->buildViolation('Un commentaire porte sur un look ou sur un article.')->atPath('cible')->addViolation();
         }
+    }
 
-        if (null !== $this->article && $this->article->isEstPersonnel()) {
-            $context->buildViolation('Un article personnel ne peut pas être commenté.')
-                ->atPath('article')
-                ->addViolation();
-        }
+    /** Propriétaire du contenu commenté */
+    public function getProprietaireCible(): ?Utilisateur
+    {
+        return $this->article?->getProprietaire() ?? $this->look?->getCreateur();
     }
 
     public function getId(): ?int
@@ -66,7 +67,7 @@ class Commentaire
         return $this->auteur;
     }
 
-    public function setAuteur(?Utilisateur $auteur): static
+    public function setAuteur(Utilisateur $auteur): static
     {
         $this->auteur = $auteur;
 
@@ -85,14 +86,14 @@ class Commentaire
         return $this;
     }
 
-    public function getTenue(): ?Tenue
+    public function getLook(): ?Look
     {
-        return $this->tenue;
+        return $this->look;
     }
 
-    public function setTenue(?Tenue $tenue): static
+    public function setLook(?Look $look): static
     {
-        $this->tenue = $tenue;
+        $this->look = $look;
 
         return $this;
     }
@@ -104,7 +105,7 @@ class Commentaire
 
     public function setContenu(string $contenu): static
     {
-        $this->contenu = $contenu;
+        $this->contenu = trim($contenu);
 
         return $this;
     }
@@ -112,5 +113,12 @@ class Commentaire
     public function getCreatedAt(): \DateTimeImmutable
     {
         return $this->createdAt;
+    }
+
+    public function setCreatedAt(\DateTimeImmutable $createdAt): static
+    {
+        $this->createdAt = $createdAt;
+
+        return $this;
     }
 }

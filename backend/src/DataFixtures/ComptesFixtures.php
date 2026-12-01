@@ -9,8 +9,8 @@ use Doctrine\Persistence\ObjectManager;
 use Symfony\Component\PasswordHasher\Hasher\UserPasswordHasherInterface;
 
 /**
- * Les deux comptes d'un site vierge : le super admin (propriétaire du site, accès complet au back office)
- * et un membre classique, sans logement ni article. Mot de passe MOT_DE_PASSE (développement uniquement).
+ * Les deux comptes d'un site vierge : l'administrateur et un membre classique, sans logement ni article.
+ * Mot de passe MOT_DE_PASSE (développement uniquement).
  */
 class ComptesFixtures extends Fixture implements FixtureGroupInterface
 {
@@ -27,23 +27,26 @@ class ComptesFixtures extends Fixture implements FixtureGroupInterface
 
     public function load(ObjectManager $manager): void
     {
-        $this->compte($manager, 'admin', 'admin@penderie.fr', ['ROLE_SUPER_ADMIN']);
-        $this->compte($manager, 'membre', 'membre@penderie.fr', []);
-
+        $manager->persist($this->compte('admin', 'Admin', 'admin@penderie.fr', ['ROLE_ADMIN']));
+        $manager->persist($this->compte('membre', 'Membre', 'membre@penderie.fr', []));
         $manager->flush();
     }
 
     /**
      * @param list<string> $roles
      */
-    private function compte(ObjectManager $manager, string $pseudo, string $email, array $roles): void
+    private function compte(string $pseudo, string $prenom, string $email, array $roles): Utilisateur
     {
         $utilisateur = (new Utilisateur())
             ->setPseudo($pseudo)
+            ->setPrenom($prenom)
             ->setEmail($email)
-            ->setDateNaissance(new \DateTimeImmutable('1990-01-01'))
-            ->setRoles($roles);
+            ->setDateNaissance(new \DateTimeImmutable('1995-06-15'))
+            ->setRoles($roles)
+            ->setMotDePasse('');
         $utilisateur->setMotDePasse($this->hacheur->hashPassword($utilisateur, self::MOT_DE_PASSE));
-        $manager->persist($utilisateur);
+        $this->addReference('compte-'.$pseudo, $utilisateur);
+
+        return $utilisateur;
     }
 }

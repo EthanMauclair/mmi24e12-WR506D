@@ -10,8 +10,9 @@ use Symfony\Component\DependencyInjection\Attribute\AsDecorator;
 use Symfony\Component\DependencyInjection\Attribute\AutowireDecorated;
 
 /**
- * La table categorie se référence elle-même (parent en ON DELETE RESTRICT) : MariaDB refuse de la
- * vider d'un seul DELETE. Les clés étrangères sont donc désactivées le temps de la purge des fixtures.
+ * Les listes fixes (catégories, types de pièces et de stockages) sont protégées par des clés en
+ * ON DELETE RESTRICT : selon l'ordre de purge, MariaDB refuserait de les vider. Les clés étrangères
+ * sont donc désactivées le temps de la purge des fixtures.
  *
  * @implements PurgerFactory<ORMPurgerInterface>
  */

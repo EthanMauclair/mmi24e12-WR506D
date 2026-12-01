@@ -8,9 +8,12 @@ use Doctrine\Common\Collections\ArrayCollection;
 use Doctrine\Common\Collections\Collection;
 use Doctrine\ORM\Mapping as ORM;
 use Symfony\Component\Validator\Constraints as Assert;
-use Symfony\Component\Validator\Context\ExecutionContextInterface;
 
+/**
+ * Un logement n'a pas de propriétaire : tous ses membres adultes ont les mêmes droits.
+ */
 #[ORM\Entity(repositoryClass: LogementRepository::class)]
+#[ORM\UniqueConstraint(name: 'uniq_logement_code_invitation', columns: ['code_invitation'])]
 class Logement
 {
     #[ORM\Id]
@@ -18,15 +21,14 @@ class Logement
     #[ORM\Column]
     private ?int $id = null;
 
-    #[ORM\ManyToOne(inversedBy: 'logements')]
-    #[ORM\JoinColumn(nullable: false, onDelete: 'CASCADE')]
-    #[Assert\NotNull]
-    private ?Utilisateur $proprietaire = null;
-
     #[ORM\Column(length: 100)]
-    #[Assert\NotBlank]
+    #[Assert\NotBlank(message: 'Donne un nom à ton logement.')]
     #[Assert\Length(max: 100)]
     private ?string $nom = null;
+
+    /** Partie aléatoire du lien d'invitation */
+    #[ORM\Column(length: 32)]
+    private string $codeInvitation;
 
     #[ORM\Column]
     private \DateTimeImmutable $createdAt;
@@ -35,72 +37,84 @@ class Logement
      * @var Collection<int, MembreLogement>
      */
     #[ORM\OneToMany(targetEntity: MembreLogement::class, mappedBy: 'logement', cascade: ['persist'], orphanRemoval: true)]
+    #[ORM\OrderBy(['createdAt' => 'ASC'])]
     private Collection $membres;
 
     /**
      * @var Collection<int, Piece>
      */
     #[ORM\OneToMany(targetEntity: Piece::class, mappedBy: 'logement', cascade: ['persist'], orphanRemoval: true)]
-    #[ORM\OrderBy(['id' => 'ASC'])]
+    #[ORM\OrderBy(['createdAt' => 'ASC', 'id' => 'ASC'])]
     private Collection $pieces;
 
     /**
-     * @var Collection<int, Etiquette>
+     * @var Collection<int, InvitationLogement>
      */
-    #[ORM\OneToMany(targetEntity: Etiquette::class, mappedBy: 'logement', cascade: ['persist'], orphanRemoval: true)]
-    private Collection $etiquettes;
+    #[ORM\OneToMany(targetEntity: InvitationLogement::class, mappedBy: 'logement', cascade: ['persist'], orphanRemoval: true)]
+    private Collection $invitations;
 
     public function __construct()
     {
         $this->createdAt = new \DateTimeImmutable();
+        $this->codeInvitation = bin2hex(random_bytes(16));
         $this->membres = new ArrayCollection();
         $this->pieces = new ArrayCollection();
-        $this->etiquettes = new ArrayCollection();
+        $this->invitations = new ArrayCollection();
     }
 
-    /**
-     * Rôle de l'utilisateur dans ce logement : 'PROPRIETAIRE', un RoleLogement, ou null s'il n'en fait pas partie.
-     */
-    public function roleDe(Utilisateur $utilisateur): RoleLogement|string|null
+    public function membreDe(Utilisateur $utilisateur): ?MembreLogement
     {
-        if ($this->proprietaire === $utilisateur) {
-            return 'PROPRIETAIRE';
-        }
-
         foreach ($this->membres as $membre) {
             if ($membre->getUtilisateur() === $utilisateur) {
-                return $membre->getRole();
+                return $membre;
             }
         }
 
         return null;
     }
 
-    #[Assert\Callback]
-    public function validerProprietaire(ExecutionContextInterface $context): void
+    public function estMembre(Utilisateur $utilisateur): bool
     {
-        if (null !== $this->proprietaire && $this->proprietaire->estMineur()) {
-            $context->buildViolation('Un membre mineur ne peut pas créer de logement.')
-                ->atPath('proprietaire')
-                ->addViolation();
+        return null !== $this->membreDe($utilisateur);
+    }
+
+    public function estAdulte(Utilisateur $utilisateur): bool
+    {
+        return RoleLogement::ADULTE === $this->membreDe($utilisateur)?->getRole();
+    }
+
+    /**
+     * @return list<Utilisateur>
+     */
+    public function getAdultes(): array
+    {
+        return array_values(array_map(
+            static fn (MembreLogement $m) => $m->getUtilisateur(),
+            array_filter($this->membres->toArray(), static fn (MembreLogement $m) => RoleLogement::ADULTE === $m->getRole()),
+        ));
+    }
+
+    public function ajouterMembre(Utilisateur $utilisateur): MembreLogement
+    {
+        $membre = $this->membreDe($utilisateur);
+        if (null === $membre) {
+            $membre = new MembreLogement($this, $utilisateur);
+            $this->membres->add($membre);
+            $utilisateur->getAppartenances()->add($membre);
         }
+
+        return $membre;
+    }
+
+    public function retirerMembre(MembreLogement $membre): void
+    {
+        $this->membres->removeElement($membre);
+        $membre->getUtilisateur()->getAppartenances()->removeElement($membre);
     }
 
     public function getId(): ?int
     {
         return $this->id;
-    }
-
-    public function getProprietaire(): ?Utilisateur
-    {
-        return $this->proprietaire;
-    }
-
-    public function setProprietaire(?Utilisateur $proprietaire): static
-    {
-        $this->proprietaire = $proprietaire;
-
-        return $this;
     }
 
     public function getNom(): ?string
@@ -110,9 +124,14 @@ class Logement
 
     public function setNom(string $nom): static
     {
-        $this->nom = $nom;
+        $this->nom = trim($nom);
 
         return $this;
+    }
+
+    public function getCodeInvitation(): string
+    {
+        return $this->codeInvitation;
     }
 
     public function getCreatedAt(): \DateTimeImmutable
@@ -126,23 +145,6 @@ class Logement
     public function getMembres(): Collection
     {
         return $this->membres;
-    }
-
-    public function addMembre(MembreLogement $membre): static
-    {
-        if (!$this->membres->contains($membre)) {
-            $this->membres->add($membre);
-            $membre->setLogement($this);
-        }
-
-        return $this;
-    }
-
-    public function removeMembre(MembreLogement $membre): static
-    {
-        $this->membres->removeElement($membre);
-
-        return $this;
     }
 
     /**
@@ -163,35 +165,11 @@ class Logement
         return $this;
     }
 
-    public function removePiece(Piece $piece): static
-    {
-        $this->pieces->removeElement($piece);
-
-        return $this;
-    }
-
     /**
-     * @return Collection<int, Etiquette>
+     * @return Collection<int, InvitationLogement>
      */
-    public function getEtiquettes(): Collection
+    public function getInvitations(): Collection
     {
-        return $this->etiquettes;
-    }
-
-    public function addEtiquette(Etiquette $etiquette): static
-    {
-        if (!$this->etiquettes->contains($etiquette)) {
-            $this->etiquettes->add($etiquette);
-            $etiquette->setLogement($this);
-        }
-
-        return $this;
-    }
-
-    public function removeEtiquette(Etiquette $etiquette): static
-    {
-        $this->etiquettes->removeElement($etiquette);
-
-        return $this;
+        return $this->invitations;
     }
 }

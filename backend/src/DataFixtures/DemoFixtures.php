@@ -8,29 +8,35 @@ use App\Entity\Article;
 use App\Entity\Categorie;
 use App\Entity\Commentaire;
 use App\Entity\Conversation;
-use App\Entity\Couleur;
 use App\Entity\DetailLivre;
 use App\Entity\DetailVetement;
 use App\Entity\DetailVinyle;
-use App\Entity\Etiquette;
-use App\Entity\LikeTenue;
+use App\Entity\InvitationLogement;
+use App\Entity\JournalAdmin;
+use App\Entity\LikeLook;
 use App\Entity\Logement;
-use App\Entity\Marque;
-use App\Entity\MembreLogement;
+use App\Entity\Look;
 use App\Entity\Message;
+use App\Entity\Notification;
 use App\Entity\Piece;
 use App\Entity\Pret;
+use App\Entity\Rattachement;
+use App\Entity\Signalement;
 use App\Entity\Stockage;
-use App\Entity\Tenue;
+use App\Entity\TypePiece;
+use App\Entity\TypeStockage;
 use App\Entity\Utilisateur;
-use App\Enum\FormatVinyle;
+use App\Enum\ActionJournal;
+use App\Enum\DomaineJournal;
+use App\Enum\EtatArticle;
+use App\Enum\FamilleCategorie;
 use App\Enum\ModeAjout;
-use App\Enum\RoleLogement;
-use App\Enum\Saison;
-use App\Enum\StatutAbonnement;
-use App\Enum\StatutAnnonce;
+use App\Enum\MotifSignalement;
 use App\Enum\StatutArticle;
-use App\Enum\TypeStockage;
+use App\Enum\StatutCompte;
+use App\Enum\TypeCible;
+use App\Enum\TypeInvitation;
+use App\Enum\TypeNotification;
 use Doctrine\Bundle\FixturesBundle\Fixture;
 use Doctrine\Bundle\FixturesBundle\FixtureGroupInterface;
 use Doctrine\Common\DataFixtures\DependentFixtureInterface;
@@ -38,30 +44,22 @@ use Doctrine\Persistence\ObjectManager;
 use Symfony\Component\PasswordHasher\Hasher\UserPasswordHasherInterface;
 
 /**
- * Données de démonstration reprises des maquettes : le logement « Appartement Lyon » et ses articles.
- * Tous les comptes ont le mot de passe MOT_DE_PASSE (données fictives, uniquement pour le développement).
- *
- * Chargées seulement à la demande (groupe « demo ») : un site vierge se charge avec le groupe « base ».
+ * Données de démonstration, reprises des maquettes (docs/penderie-maquettes) : le logement « Paris, rue des Lilas »
+ * de @lea.martin, ses co-habitantes, des looks, des annonces, des prêts, des abonnements et des signalements.
+ * Compte principal : lea.martin@exemple.fr. Tous les comptes ont le mot de passe ComptesFixtures::MOT_DE_PASSE.
  */
-class DemoFixtures extends Fixture implements DependentFixtureInterface, FixtureGroupInterface
+class DemoFixtures extends Fixture implements FixtureGroupInterface, DependentFixtureInterface
 {
-    public const MOT_DE_PASSE = 'penderie2026';
-
     private ObjectManager $manager;
 
-    /** @var array<string, Marque> */
-    private array $marques = [];
+    /** @var list<array{0: Article, 1: array<string, string>}> détails à créer une fois les articles en base */
+    private array $details = [];
 
-    /** @var array<string, Etiquette> */
-    private array $etiquettes = [];
+    /** @var array<string, Utilisateur> */
+    private array $membres = [];
 
     public function __construct(private readonly UserPasswordHasherInterface $hacheur)
     {
-    }
-
-    public function getDependencies(): array
-    {
-        return [CategorieFixtures::class, CouleurFixtures::class, ComptesFixtures::class];
     }
 
     public static function getGroups(): array
@@ -69,238 +67,404 @@ class DemoFixtures extends Fixture implements DependentFixtureInterface, Fixture
         return ['demo'];
     }
 
+    public function getDependencies(): array
+    {
+        return [ReferentielsFixtures::class, ComptesFixtures::class];
+    }
+
     public function load(ObjectManager $manager): void
     {
         $this->manager = $manager;
 
-        $lea = $this->utilisateur('lea.chine', 'lea@exemple.fr', '1996-04-18');
-        $tom = $this->utilisateur('tom.martin', 'tom@exemple.fr', '1994-09-02');
-        $ines = $this->utilisateur('ines.r', 'ines@exemple.fr', '1998-01-25');
-        $jules = $this->utilisateur('jules.chine', 'jules@exemple.fr', '2014-06-10')->setTuteur($lea);
-        $sam = $this->utilisateur('sam.invite', 'sam@exemple.fr', '1990-11-30');
-        $camille = $this->utilisateur('camille.vintage', 'camille@exemple.fr', '1995-03-07');
-
-        // Profils du réseau social : celui de Léa est privé, comme sur la maquette
-        $lea->setPrenom('Léa')->setNom('Martin')->setEstPrive(true)
-            ->setBio('Chineuse lyonnaise : vêtements, vinyles et comics de seconde main.');
-        $tom->setPrenom('Tom')->setNom('Martin');
-        $ines->setPrenom('Inès')->setNom('Roux');
-        $camille->setPrenom('Camille')->setBio('Friperie en ligne, pièces vintage des années 70 à 90.');
-
-        $logement = (new Logement())->setNom('Appartement Lyon')->setProprietaire($lea);
-        $manager->persist($logement);
-        $logement->addMembre((new MembreLogement())->setUtilisateur($tom)->setRole(RoleLogement::COPROPRIETAIRE));
-        $logement->addMembre((new MembreLogement())->setUtilisateur($ines)->setRole(RoleLogement::COPROPRIETAIRE));
-        $logement->addMembre((new MembreLogement())->setUtilisateur($jules)->setRole(RoleLogement::MINEUR));
-
-        foreach (['Travail', 'Hiver', 'Week-end', 'Soirée', 'Sport'] as $nom) {
-            $etiquette = (new Etiquette())->setNom($nom)->setCreateur($lea);
-            $logement->addEtiquette($etiquette);
-            $this->etiquettes[$nom] = $etiquette;
-        }
-
-        $stockages = [];
+        // ---------------------------------------------------------------- Comptes
         foreach ([
-            'Chambre' => ['Armoire' => TypeStockage::ARMOIRE, 'Commode' => TypeStockage::COMMODE, 'Sous le lit' => TypeStockage::BOITE],
-            'Entrée' => ['Placard' => TypeStockage::PLACARD, 'Meuble à chaussures' => TypeStockage::AUTRE],
-            'Salon' => ['Étagère vinyles' => TypeStockage::ETAGERE, 'Bibliothèque' => TypeStockage::BIBLIOTHEQUE],
-            'Bureau' => ['Étagère comics' => TypeStockage::ETAGERE, 'Cartons stock' => TypeStockage::BOITE],
-        ] as $nomPiece => $stockagesPiece) {
-            $piece = (new Piece())->setNom($nomPiece);
-            $logement->addPiece($piece);
-            foreach ($stockagesPiece as $nomStockage => $type) {
-                $stockage = (new Stockage())->setNom($nomStockage)->setType($type);
-                $piece->addStockage($stockage);
-                $stockages[$nomStockage] = $stockage;
-            }
+            ['lea.martin', 'Léa', '1996-03-12', false, 420],
+            ['camille.r', 'Camille', '1994-11-02', false, 300],
+            ['julie.b', 'Julie', '1998-06-20', false, 160],
+            ['noa.p', 'Noa', '2000-01-08', true, 200],
+            ['marie.dupont', 'Marie', '1972-09-30', false, 250],
+            ['lea.m', 'Léa', '1999-04-17', false, 140],
+            ['mathis.v', 'Mathis', '1997-12-01', false, 20],
+            ['sarah.k', 'Sarah', '2001-07-23', false, 15],
+            ['sam.d', 'Sam', '2011-05-14', false, 90],
+            ['tom.l', 'Tom', '2012-10-03', false, 3],
+            ['user4821', 'Alex', '1990-02-02', false, 23],
+        ] as [$pseudo, $prenom, $naissance, $prive, $anciennete]) {
+            $this->membres[$pseudo] = $this->membre($pseudo, $prenom, $naissance, $prive, $anciennete);
         }
+        $m = $this->membres;
+        $m['lea.martin']->setBio('Garde-robe capsule, vinyles et romans. Je vends ce que je ne porte plus.')->setPosition('Paris', 48.85341, 2.3488);
+        $m['camille.r']->setBio('Laine, lin et beaux manteaux.');
+        $m['user4821']->setStatut(StatutCompte::BLOQUE);
 
-        // Vêtements : [titre, propriétaire, stockage, catégorie, marque, couleur, taille, matière, étiquettes, options]
-        $vetements = [
-            ['Pull col roulé', $lea, 'Armoire', ['Femmes', 'Pulls et sweats', 'Pulls'], 'COS', 'Bordeaux', 'M', 'Laine mérinos', ['Travail', 'Hiver', 'Week-end'], ['saison' => Saison::AUTOMNE_HIVER, 'chaleur' => 4]],
-            ['Veste en jean', $lea, 'Armoire', ['Femmes', 'Manteaux et vestes', 'Vestes en jean'], "Levi's", 'Bleu', 'S', 'Denim', ['Week-end'], []],
-            ['Chemise rayée', $lea, 'Armoire', ['Femmes', 'Hauts et t-shirts', 'Chemises'], 'Uniqlo', 'Blanc', 'M', 'Coton', ['Travail'], []],
-            ['Sweat zippé', $tom, 'Armoire', ['Hommes', 'Pulls et sweats', 'Sweats zippés'], 'Carhartt', 'Vert', 'L', 'Coton', ['Week-end', 'Sport'], ['capuche' => true]],
-            ['T-shirt blanc', $ines, 'Commode', ['Femmes', 'Hauts et t-shirts', 'T-shirts'], 'Uniqlo', 'Blanc', 'S', 'Coton', [], ['saison' => Saison::PRINTEMPS_ETE, 'chaleur' => 1]],
-            ['Jean droit', $lea, 'Commode', ['Femmes', 'Pantalons', 'Jeans'], "Levi's", 'Bleu', '38', 'Denim', ['Week-end'], []],
-            ['Imperméable', $lea, 'Placard', ['Femmes', 'Manteaux et vestes', 'Imperméables'], 'Rains', 'Noir', 'M', null, ['Travail'], ['impermeable' => true, 'capuche' => true]],
-            ['Baskets blanches', $ines, 'Meuble à chaussures', ['Femmes', 'Chaussures', 'Baskets'], 'Veja', 'Blanc', '39', 'Cuir', ['Week-end'], []],
-            ['Montre de ma grand-mère', $lea, 'Commode', ['Femmes', 'Bijoux et montres', 'Montres'], null, 'Doré', null, 'Or', [], ['personnel' => true]],
-        ];
-        $articles = [];
-        foreach ($vetements as [$titre, $proprietaire, $stockage, $chemin, $marque, $couleur, $taille, $matiere, $etiquettes, $options]) {
-            $article = $this->article($logement, $proprietaire, $stockages[$stockage], $chemin, $titre, ModeAjout::SCAN_IMAGE)
-                ->setEstPersonnel($options['personnel'] ?? false);
-            $articles[$titre] = $article;
-            foreach ($etiquettes as $nom) {
-                $article->addEtiquette($this->etiquettes[$nom]);
-            }
-            $manager->persist((new DetailVetement($article))
-                ->setMarque(null === $marque ? null : $this->marque($marque))
-                ->setCouleurPrincipale($this->couleur($couleur))
-                ->setTaille($taille)
-                ->setMatiere($matiere)
-                ->setSaison($options['saison'] ?? Saison::TOUTES)
-                ->setNiveauChaleur($options['chaleur'] ?? 3)
-                ->setACapuche($options['capuche'] ?? false)
-                ->setEstImpermeable($options['impermeable'] ?? false));
-        }
+        // Mineurs : Sam est rattaché à Marie, la demande de Tom à Léa est en attente
+        $this->manager->persist((new Rattachement($m['sam.d'], $m['marie.dupont']))->accepter());
+        $this->manager->persist(new Rattachement($m['tom.l'], $m['lea.martin']));
 
-        // Prêts de Léa, comme sur la maquette : en cours à un membre, en retard à un simple nom, et un prêt rendu
-        foreach ([
-            ['Veste en jean', $camille, '-12 days', '+18 days', null, 'Week-end à Annecy'],
-            ['Chemise rayée', 'Marc', '-30 days', '-3 days', null, 'Pour son entretien'],
-            ['Jean droit', $ines, '-40 days', '-26 days', '-27 days', null],
-        ] as [$titre, $emprunteur, $depuis, $retourPrevu, $rendu, $note]) {
-            $pret = (new Pret())
-                ->setArticle($articles[$titre])
-                ->setPreteur($lea)
-                ->setDatePret(new \DateTimeImmutable("today $depuis"))
-                ->setDateRetourPrevue(new \DateTimeImmutable("today $retourPrevu"))
-                ->setDateRetourReelle(null === $rendu ? null : new \DateTimeImmutable("today $rendu"))
-                ->setNote($note);
-            $emprunteur instanceof Utilisateur ? $pret->setEmprunteur($emprunteur) : $pret->setEmprunteurNom($emprunteur);
-            if (null === $rendu) {
-                $articles[$titre]->setStatut(StatutArticle::PRETE);
-            }
-            $manager->persist($pret);
-        }
+        // ---------------------------------------------------------------- Logements
+        $paris = $this->logement('Paris, rue des Lilas', [$m['lea.martin'], $m['camille.r'], $m['julie.b']]);
+        $chambre = $this->piece($paris, 'Chambre');
+        $armoire = $this->stockage($chambre, 'Armoire');
+        $commode = $this->stockage($chambre, 'Commode');
+        $etagereChambre = $this->stockage($chambre, 'Étagère');
+        $salon = $this->piece($paris, 'Salon');
+        $etagereSalon = $this->stockage($salon, 'Étagère');
+        $commodeSalon = $this->stockage($salon, 'Commode');
+        $bureau = $this->piece($paris, 'Bureau');
+        $etagereBureau = $this->stockage($bureau, 'Étagère');
 
-        foreach ([
-            ['Random Access Memories', 'Daft Punk', 'Columbia', 2013, FormatVinyle::LP_33T, 2],
-            ['Rumours', 'Fleetwood Mac', 'Warner Bros.', 1977, FormatVinyle::LP_33T, 1],
-        ] as [$titre, $artiste, $label, $annee, $format, $disques]) {
-            $article = $this->article($logement, $lea, $stockages['Étagère vinyles'], ['Musique', 'Vinyles', 'Albums (33 tours)'], $titre, ModeAjout::SCAN_CODE_BARRE);
-            $articles[$titre] = $article;
-            $manager->persist((new DetailVinyle($article))
-                ->setArtiste($artiste)->setLabel($label)->setAnneeSortie($annee)->setFormat($format)->setNbDisques($disques));
-        }
+        $mamie = $this->logement('Chez Mamie', [$m['marie.dupont'], $m['sam.d']]);
+        $salonMamie = $this->piece($mamie, 'Salon');
+        $bibliotheque = $this->stockage($salonMamie, 'Bibliothèque');
+        $chambreMamie = $this->piece($mamie, 'Chambre');
+        $armoireMamie = $this->stockage($chambreMamie, 'Armoire');
 
-        foreach ([
-            ["L'Étranger", 'Bibliothèque', ['Livres', 'Romans', 'Romans'], 'Albert Camus', 'Gallimard', 1942, null],
-            ['Watchmen', 'Étagère comics', ['Livres', 'BD, comics et mangas', 'Comics'], 'Alan Moore', 'Urban Comics', 1987, null],
-            ['One Piece', 'Étagère comics', ['Livres', 'BD, comics et mangas', 'Mangas'], 'Eiichirō Oda', 'Glénat', 2000, 1],
-        ] as [$titre, $stockage, $chemin, $auteur, $editeur, $annee, $tome]) {
-            $article = $this->article($logement, $lea, $stockages[$stockage], $chemin, $titre, ModeAjout::SCAN_CODE_BARRE);
-            $manager->persist((new DetailLivre($article))
-                ->setAuteur($auteur)->setEditeur($editeur)->setAnneeParution($annee)->setTome($tome));
-        }
+        $lyon = $this->logement('Lyon, Croix-Rousse', [$m['noa.p']]);
+        $chambreNoa = $this->piece($lyon, 'Chambre');
+        $penderieNoa = $this->stockage($chambreNoa, 'Penderie');
 
-        // Réseau social : abonnés, amis, une demande en attente et des commentaires
-        foreach ([
-            [$tom, $lea, true, true], [$camille, $lea, true, true], [$ines, $lea, true, false], [$jules, $lea, true, false],
-            [$sam, $lea, false, false], [$lea, $tom, true, false], [$lea, $camille, true, false], [$ines, $camille, true, false],
-        ] as [$abonne, $suivi, $accepte, $estAmi]) {
-            $abonnement = (new Abonnement())->setAbonne($abonne)->setSuivi($suivi);
-            if ($accepte && StatutAbonnement::EN_ATTENTE === $abonnement->getStatut()) {
-                $abonnement->accepter();
-            }
-            $manager->persist($abonnement->setEstAmi($estAmi));
-        }
-        foreach ([
-            [$camille, 'Imperméable', 'Le trench est parfait'],
-            [$tom, 'Pull col roulé', 'Tu me le prêtes pour samedi ?'],
-            [$lea, 'Pull col roulé', 'Seulement si tu le rends cette fois !'],
-        ] as [$auteur, $titre, $contenu]) {
-            $manager->persist((new Commentaire())->setAuteur($auteur)->setArticle($articles[$titre])->setContenu($contenu));
-        }
+        $bordeaux = $this->logement('Bordeaux, Chartrons', [$m['lea.m']]);
+        $dressing = $this->piece($bordeaux, 'Dressing', 'Mon dressing');
+        $penderieLea = $this->stockage($dressing, 'Penderie');
 
-        // Place de marché : trois annonces, dont une réservée, et la conversation de la maquette entre Sam et Léa
-        $annonces = [];
-        foreach ([
-            ['Random Access Memories', '25.00', '2 LP en très bon état, pochette intacte.', StatutAnnonce::EN_LIGNE],
-            ['Sweat zippé', '30.00', null, StatutAnnonce::EN_LIGNE],
-            ['Baskets blanches', '35.00', 'Portées une saison, semelles comme neuves.', StatutAnnonce::RESERVEE],
-        ] as [$titre, $prix, $description, $statut]) {
-            $articles[$titre]->setStatut(StatutArticle::EN_VENTE);
-            $annonces[$titre] = (new Annonce())->setArticle($articles[$titre])->setPrix($prix)->setDescription($description)->setStatut($statut);
-            $manager->persist($annonces[$titre]);
-        }
-        $conversation = (new Conversation())->setAnnonce($annonces['Random Access Memories'])->setAcheteur($sam);
-        foreach ([
-            [$sam, 'Bonjour ! Le vinyle est toujours disponible ?', '-50 minutes', true],
-            [$lea, 'Oui, il est rangé et prêt à partir.', '-45 minutes', true],
-            [$sam, 'Super. Remise en main propre à Lyon samedi ?', '-44 minutes', true],
-            [$lea, 'Parfait, place Bellecour vers 14 h ?', '-40 minutes', false],
-        ] as [$expediteur, $contenu, $quand, $lu]) {
-            $message = (new Message())->setExpediteur($expediteur)->setContenu($contenu);
-            // Les messages gardent l'ordre de la conversation de la maquette
-            (new \ReflectionProperty(Message::class, 'envoyeAt'))->setValue($message, new \DateTimeImmutable($quand));
-            $conversation->addMessage($message->setLuAt($lu ? new \DateTimeImmutable($quand) : null));
-        }
+        // Marie invite Léa à rejoindre « Chez Mamie » (maquette 28b)
+        $invitation = new InvitationLogement($mamie, $m['lea.martin'], TypeInvitation::INVITATION, $m['marie.dupont']);
+        $this->manager->persist($invitation);
+
+        // ---------------------------------------------------------------- Articles de Léa
+        $lea = $m['lea.martin'];
+        $a = [];
+        $a['robeLin'] = $this->article($lea, $armoire, 'Robe', 'Robe midi en lin', ['marque' => 'Maison Ardoise', 'couleur' => 'Vert sauge', 'matiere' => 'Lin', 'taille' => '38'], 40, true, 'À repasser avant de la porter. Taille légèrement ample.');
+        $a['pullCol'] = $this->article($lea, $armoire, 'Pull', 'Pull col roulé', ['marque' => 'COS', 'couleur' => 'Gris chiné', 'matiere' => 'Laine', 'taille' => 'M'], 38);
+        $a['pantalon'] = $this->article($lea, $armoire, 'Pantalon', 'Pantalon taille haute', ['marque' => 'Sézane', 'couleur' => 'Noir', 'matiere' => 'Laine', 'taille' => '38'], 37);
+        $a['trench'] = $this->article($lea, $armoire, 'Imperméable', 'Trench beige', ['marque' => 'Atelier Lune', 'couleur' => 'Beige', 'matiere' => 'Coton', 'taille' => '38'], 36);
+        $a['robePortefeuille'] = $this->article($lea, $armoire, 'Robe', 'Robe portefeuille', ['couleur' => 'Terracotta', 'matiere' => 'Viscose', 'taille' => '38'], 35);
+        $a['pullTorsade'] = $this->article($lea, $armoire, 'Pull', 'Pull torsadé écru', ['couleur' => 'Écru', 'matiere' => 'Laine', 'taille' => 'M'], 34, true);
+        $a['pantalonLin'] = $this->article($lea, $armoire, 'Pantalon', 'Pantalon large en lin', ['couleur' => 'Sable', 'matiere' => 'Lin', 'taille' => '38'], 33);
+        $a['gilet'] = $this->article($lea, $armoire, 'Gilet', 'Gilet en maille', ['couleur' => 'Crème', 'matiere' => 'Laine', 'taille' => 'M'], 32);
+        $a['jean'] = $this->article($lea, $armoire, 'Jean', 'Jean droit brut', ['marque' => 'Levi\'s', 'couleur' => 'Brut', 'matiere' => 'Denim', 'taille' => '28'], 31, true);
+        $a['vesteJean'] = $this->article($lea, $armoire, 'Veste', 'Veste en jean', ['couleur' => 'Bleu délavé', 'matiere' => 'Denim', 'taille' => 'S'], 30);
+        $a['robeChemise'] = $this->article($lea, $armoire, 'Robe', 'Robe chemise', ['couleur' => 'Bleu ciel', 'matiere' => 'Coton', 'taille' => '38'], 29);
+        $a['pullMarin'] = $this->article($lea, $armoire, 'Pull', 'Pull marin rayé', ['couleur' => 'Marine et blanc', 'matiere' => 'Coton', 'taille' => 'M'], 28);
+        $a['pantalonCargo'] = $this->article($lea, $armoire, 'Pantalon', 'Pantalon cargo', ['couleur' => 'Kaki', 'matiere' => 'Coton', 'taille' => '38'], 27);
+        $a['tshirt'] = $this->article($lea, $commode, 'T-shirt', 'T-shirt blanc', ['marque' => 'Petit Bateau', 'couleur' => 'Blanc', 'matiere' => 'Coton', 'taille' => 'S'], 26);
+        $a['top'] = $this->article($lea, $commode, 'Top', 'Top en soie', ['couleur' => 'Bordeaux', 'matiere' => 'Soie', 'taille' => 'S'], 25);
+        $a['montre'] = $this->article($lea, $commode, 'Montre', 'Montre cuir cognac', ['marque' => 'Cluse', 'modele' => 'Minuit', 'couleur' => 'Cognac', 'matiere' => 'Cuir'], 24);
+        $a['baskets'] = $this->article($lea, $etagereChambre, 'Baskets', 'Baskets blanches', ['marque' => 'Veja', 'couleur' => 'Blanc', 'matiere' => 'Cuir', 'taille' => '38'], 23);
+        $a['echarpe'] = $this->article($lea, $etagereChambre, 'Écharpe', 'Écharpe en laine', ['couleur' => 'Bordeaux', 'matiere' => 'Laine'], 22);
+        $a['vinyle'] = $this->article($lea, $etagereSalon, 'Vinyle', 'Nuit blanche', ['artiste' => 'Les Heures Claires', 'ean' => '3760000000000'], 21, false, 'Pressage d\'origine, pochette en bon état.', ModeAjout::SCAN_CODE_BARRES);
+        $a['livre'] = $this->article($lea, $etagereSalon, 'Livre', 'Le jardin des cendres', ['auteur' => 'Inès Morel'], 20, false, null, ModeAjout::SCAN_CODE_BARRES);
+        $a['bd'] = $this->article($lea, $etagereBureau, 'Bande dessinée', 'Les sentiers du nord', ['auteur' => 'Hugo Renard'], 19);
+        $a['pullVintage'] = $this->article($lea, $commodeSalon, 'Pull', 'Pull vintage moutarde', ['couleur' => 'Moutarde', 'matiere' => 'Laine', 'taille' => 'M'], 60);
+
+        // ---------------------------------------------------------------- Articles des autres membres
+        $camille = $m['camille.r'];
+        $c = [];
+        $c['manteau'] = $this->article($camille, $armoire, 'Manteau', 'Manteau laine camel', ['marque' => 'Atelier Lune', 'couleur' => 'Camel', 'matiere' => 'Laine', 'taille' => '40'], 50, false, 'Doublure en satin, deux poches intérieures.');
+        $c['pullNoir'] = $this->article($camille, $armoire, 'Pull', 'Pull col roulé noir', ['couleur' => 'Noir', 'matiere' => 'Mérinos', 'taille' => 'S'], 45);
+        $c['pantalon'] = $this->article($camille, $armoire, 'Pantalon', 'Pantalon de tailleur', ['couleur' => 'Gris anthracite', 'matiere' => 'Laine', 'taille' => '36'], 44);
+        $c['impermeable'] = $this->article($camille, $armoire, 'Imperméable', 'Imperméable sable', ['couleur' => 'Sable', 'matiere' => 'Coton ciré', 'taille' => '38'], 43);
+        $c['montre'] = $this->article($camille, $commode, 'Montre', 'Montre acier fine', ['marque' => 'Lip', 'modele' => 'Himalaya', 'couleur' => 'Argent', 'matiere' => 'Acier'], 42);
+        $c['bottines'] = $this->article($camille, $etagereChambre, 'Bottes', 'Bottines en cuir', ['couleur' => 'Noir', 'matiere' => 'Cuir', 'taille' => '39'], 41);
+        $c['robeSoiree'] = $this->article($camille, $armoire, 'Robe', 'Robe de soirée noire', ['couleur' => 'Noir', 'matiere' => 'Crêpe', 'taille' => '36'], 39);
+
+        $julie = $m['julie.b'];
+        $j = [];
+        $j['robeFleurie'] = $this->article($julie, $commodeSalon, 'Robe', 'Robe fleurie d\'été', ['couleur' => 'Fleuri', 'matiere' => 'Viscose', 'taille' => '36'], 55);
+        $j['chemise'] = $this->article($julie, $commodeSalon, 'Chemise', 'Chemise blanche oversize', ['couleur' => 'Blanc', 'matiere' => 'Coton', 'taille' => 'M'], 18);
+        $j['pantalon'] = $this->article($julie, $commodeSalon, 'Pantalon', 'Pantalon droit beige', ['couleur' => 'Beige', 'matiere' => 'Lin', 'taille' => '38'], 17);
+        $j['pochette'] = $this->article($julie, $commodeSalon, 'Sac', 'Pochette dorée', ['couleur' => 'Doré', 'matiere' => 'Cuir'], 16);
+        $j['mocassins'] = $this->article($julie, $commodeSalon, 'Chaussures de ville', 'Mocassins bordeaux', ['couleur' => 'Bordeaux', 'matiere' => 'Cuir', 'taille' => '38'], 15);
+
+        $noa = $m['noa.p'];
+        $n = [];
+        $n['doudoune'] = $this->article($noa, $penderieNoa, 'Doudoune', 'Doudoune légère', ['couleur' => 'Bleu nuit', 'taille' => 'M'], 30);
+        $n['montre'] = $this->article($noa, $penderieNoa, 'Montre', 'Montre acier', ['marque' => 'Seiko', 'couleur' => 'Argent', 'matiere' => 'Acier'], 29);
+        $n['horizons'] = $this->article($noa, $penderieNoa, 'Vinyle', 'Horizons', ['artiste' => 'Clair Obscur'], 28);
+        $n['sweat'] = $this->article($noa, $penderieNoa, 'Sweat', 'Sweat à capuche gris', ['couleur' => 'Gris', 'matiere' => 'Coton', 'taille' => 'L'], 27);
+        $n['jogging'] = $this->article($noa, $penderieNoa, 'Pantalon', 'Jogging noir', ['couleur' => 'Noir', 'matiere' => 'Coton', 'taille' => 'L'], 26);
+
+        $marie = $m['marie.dupont'];
+        $mm = [];
+        $mm['heuresLentes'] = $this->article($marie, $bibliotheque, 'Livre', 'Les heures lentes', ['auteur' => 'Anne Valois'], 70);
+        $mm['trench'] = $this->article($marie, $armoireMamie, 'Imperméable', 'Trench classique', ['marque' => 'Burberry', 'couleur' => 'Beige', 'taille' => '40'], 65);
+        $this->article($m['sam.d'], $armoireMamie, 'Sweat', 'Sweat du club de foot', ['couleur' => 'Vert', 'taille' => '14 ans'], 10);
+
+        $leaM = $m['lea.m'];
+        $this->article($leaM, $penderieLea, 'Robe', 'Robe pull côtelée', ['couleur' => 'Prune', 'matiere' => 'Laine', 'taille' => 'S'], 14);
+        $this->article($leaM, $penderieLea, 'Jean', 'Jean mom', ['couleur' => 'Bleu clair', 'taille' => '36'], 13);
+
+        $manager->flush();
+        $this->creerDetails();
+
+        // ---------------------------------------------------------------- Prêts (maquettes 22a, 22b)
+        $this->pret($a['vesteJean'], $lea, null, 'Julie B.', '-59 days', 'Pour le mariage de sa sœur');
+        $this->pret($a['robeChemise'], $lea, null, 'Mamie Jeanne', '-41 days');
+        $this->pret($a['montre'], $lea, $noa, null, '-22 days', 'À rendre quand tu veux', '-5 days');
+        $this->pret($a['pullMarin'], $lea, null, 'Léo', '-17 days');
+        $this->pret($a['pantalonCargo'], $lea, null, 'Julie B.', '-80 days', 'Pour un week-end', null, '-60 days');
+        $this->pret($j['pochette'], $julie, $lea, null, '-1 day', null, '+14 days');
+
+        // ---------------------------------------------------------------- Ventes (maquettes 16 à 20)
+        $this->annonce($c['manteau'], '85', EtatArticle::TRES_BON_ETAT, '-6 days');
+        $annonceRobe = $this->annonce($a['robePortefeuille'], '35', EtatArticle::TRES_BON_ETAT, '-14 days', $julie, '-2 days');
+        $this->annonce($n['doudoune'], '55', EtatArticle::BON_ETAT, '-9 days');
+        $montreNoa = $this->annonce($n['montre'], '75', EtatArticle::TRES_BON_ETAT, '-3 days');
+        $this->annonce($mm['heuresLentes'], '5', EtatArticle::USE, '-12 days');
+        $this->annonce($mm['trench'], '70', EtatArticle::TRES_BON_ETAT, '-20 days', $lea, '-4 days');
+        $this->annonce($j['robeFleurie'], '22', EtatArticle::BON_ETAT, '-40 days', $noa, '-30 days', '-26 days');
+        $this->annonce($n['horizons'], '15', EtatArticle::NEUF, '-35 days', $lea, '-25 days', '-23 days');
+        $vendue = $this->annonce($a['pullVintage'], '28', EtatArticle::BON_ETAT, '-50 days', $julie, '-45 days', '-43 days');
+
+        // Conversation entre Julie et Léa à propos de la robe portefeuille
+        $conversation = (new Conversation())->setAnnonce($annonceRobe)->setAcheteur($julie);
+        $conversation->addMessage((new Message())->setExpediteur($julie)->setContenu('Bonjour ! La robe taille-t-elle grand ?')->setLuAt(new \DateTimeImmutable('-2 days')));
+        $conversation->addMessage((new Message())->setExpediteur($lea)->setContenu('Bonjour Julie, elle taille normalement. Je te la garde jusqu\'à samedi.'));
         $manager->persist($conversation);
 
-        // Une tenue partagée sur le profil de Léa
-        $tenue = (new Tenue())->setCreateur($lea)->setTitre('Tenue Travail')
-            ->setDescription('Lundi pluvieux, imperméable et pull bordeaux. Tout est dans le dressing !');
-        foreach (['Pull col roulé', 'Jean droit', 'Imperméable'] as $titre) {
-            $tenue->addArticle($articles[$titre]);
+        // ---------------------------------------------------------------- Abonnements (maquettes 27a, 27b)
+        $this->abonnement($camille, $lea, true);
+        $this->abonnement($julie, $lea);
+        $this->abonnement($noa, $lea);
+        $this->abonnement($leaM, $lea, true);
+        $this->abonnement($marie, $lea);
+        $this->abonnement($lea, $camille);
+        $this->abonnement($julie, $camille, true);
+        $this->abonnement($noa, $camille, true);
+        $this->abonnement($leaM, $camille, true);
+        $this->abonnement($lea, $julie);
+        $this->abonnement($camille, $julie, true);
+        $this->abonnement($lea, $noa);
+        $this->abonnement($lea, $leaM);
+        $this->abonnement($m['mathis.v'], $noa, false, false);
+        $this->abonnement($m['sarah.k'], $noa, false, false);
+
+        // ---------------------------------------------------------------- Looks (maquettes 14a, 24, 25)
+        $lookDimanche = $this->look($camille, 'Look du dimanche', [$c['pullNoir'], $c['pantalon'], $c['impermeable'], $c['montre']], '-3 days', '-2 hours');
+        $this->look($julie, 'Bureau sobre', [$j['chemise'], $j['pantalon'], $j['mocassins']], '-2 days', '-1 day');
+        $this->look($noa, 'Week-end en ville', [$n['sweat'], $n['jogging']], '-16 days', '-15 days');
+        $this->look($lea, 'Week-end en ville', [$a['pullCol'], $a['pantalon'], $a['baskets'], $a['echarpe']], '-17 days', '-16 days');
+        $this->look($lea, 'Printemps', [$a['tshirt'], $a['pantalonLin'], $a['baskets']], '-30 days', '-29 days');
+        $this->look($lea, 'Bureau sobre', [$a['gilet'], $a['pantalon'], $a['baskets']], '-19 days');
+        $this->look($lea, 'Soirée d\'hiver', [$a['top'], $a['pantalon'], $a['echarpe']], '-22 days');
+        $repasse = $this->look($lea, 'Look du dimanche', [$a['pullCol'], $a['pantalonLin'], $a['trench']], '-18 days');
+        $repasse->repasserEnBrouillon('« Robe portefeuille » est parti en vente et n\'est plus dans ta Collection.');
+
+        foreach ([$lea, $julie, $leaM] as $fan) {
+            $manager->persist(new LikeLook($fan, $lookDimanche));
         }
-        $manager->persist($tenue);
-        foreach ([$tom, $camille, $ines] as $fan) {
-            $manager->persist((new LikeTenue())->setTenue($tenue)->setUtilisateur($fan));
+        $this->commentaire($lookDimanche, $julie, 'J\'adore ce combo avec le manteau !', '-2 hours');
+        $this->commentaire($lookDimanche, $noa, 'Où as-tu trouvé le pull ?', '-1 hour');
+        $this->commentaire($lookDimanche, $leaM, 'Très beau look.', '-30 minutes');
+        $spam = $this->commentaire($lookDimanche, $leaM, 'Viens voir mes promos sur mon site, -80 % sur tout !!!', '-20 minutes');
+        $this->commentaireArticle($a['pullCol'], $camille, 'Il te va trop bien, ce pull.', '-5 days');
+
+        $manager->flush();
+
+        // ---------------------------------------------------------------- Notifications de Léa (maquette 26)
+        $this->notification($lea, TypeNotification::INVITATION_LOGEMENT, $marie, ['invitationId' => $invitation->getId(), 'logementId' => $mamie->getId(), 'logement' => $mamie->getNom()], '-3 hours');
+        $this->notification($lea, TypeNotification::PRET_RECU, $julie, ['titre' => 'Pochette dorée'], '-1 day');
+        $this->notification($lea, TypeNotification::RATTACHEMENT_DEMANDE, $m['tom.l'], ['rattachementId' => $m['tom.l']->getRattachement()->getId(), 'mineur' => 'tom.l'], '-5 hours');
+        $this->notification($lea, TypeNotification::RESERVATION, $julie, ['annonceId' => $annonceRobe->getId(), 'titre' => 'Robe portefeuille'], '-2 days');
+        $this->notification($lea, TypeNotification::LOOK_BROUILLON, null, ['lookId' => $repasse->getId(), 'titre' => 'Look du dimanche', 'article' => 'Robe portefeuille'], '-14 days', true);
+        $this->notification($lea, TypeNotification::VENTE_CONCLUE, $noa, ['annonceId' => $vendue->getId(), 'titre' => 'Horizons'], '-23 days', true);
+        $this->notification($noa, TypeNotification::DEMANDE_ABONNEMENT, $m['mathis.v'], [], '-20 minutes');
+        $this->notification($noa, TypeNotification::DEMANDE_ABONNEMENT, $m['sarah.k'], [], '-2 hours');
+
+        // ---------------------------------------------------------------- Signalements et journal de l'administrateur
+        $this->signalement($camille, TypeCible::COMMENTAIRE, $spam->getId(), $leaM, (string) $spam->getContenu(), MotifSignalement::SPAM, null);
+        $this->signalement($julie, TypeCible::COMMENTAIRE, $spam->getId(), $leaM, (string) $spam->getContenu(), MotifSignalement::SPAM, 'Elle en poste partout.');
+        $this->signalement($m['lea.m'], TypeCible::ANNONCE, $montreNoa->getId(), $noa, 'Montre acier · 75.00 €', MotifSignalement::ARNAQUE, 'La photo semble venir d\'un site de vente.');
+        $this->signalement($camille, TypeCible::PROFIL, $m['user4821']->getId(), $m['user4821'], '@user4821', MotifSignalement::HARCELEMENT, 'Messages insistants après une vente.');
+
+        $admin = $this->getReference('compte-admin', Utilisateur::class);
+        foreach ([
+            [DomaineJournal::LISTES, ActionJournal::AJOUTE, 'Type de pièce « Dressing »', '-19 days'],
+            [DomaineJournal::LISTES, ActionJournal::MODIFIE, 'Type de stockage « Tiroir »', '-15 days'],
+            [DomaineJournal::LISTES, ActionJournal::REFUSE, 'Suppression de catégorie « Robe » (encore utilisée)', '-15 days'],
+            [DomaineJournal::LISTES, ActionJournal::AJOUTE, 'Catégorie « Veste »', '-14 days'],
+            [DomaineJournal::COMPTES, ActionJournal::BLOQUE, 'Compte @user4821', '-8 days'],
+        ] as [$domaine, $action, $cible, $quand]) {
+            $manager->persist((new JournalAdmin($admin, $domaine, $action, $cible))->setCreatedAt(new \DateTimeImmutable($quand)));
         }
-        $manager->persist((new Commentaire())->setAuteur($camille)->setTenue($tenue)->setContenu('Le trench est parfait'));
 
         $manager->flush();
     }
 
-    private function utilisateur(string $pseudo, string $email, string $dateNaissance): Utilisateur
-    {
-        $utilisateur = (new Utilisateur())
-            ->setPseudo($pseudo)
-            ->setEmail($email)
-            ->setDateNaissance(new \DateTimeImmutable($dateNaissance));
-        $utilisateur->setMotDePasse($this->hacheur->hashPassword($utilisateur, self::MOT_DE_PASSE));
-        $this->manager->persist($utilisateur);
+    // ---------------------------------------------------------------- Outils
 
-        return $utilisateur;
+    private function membre(string $pseudo, string $prenom, string $naissance, bool $prive, int $joursAnciennete): Utilisateur
+    {
+        $membre = (new Utilisateur())
+            ->setPseudo($pseudo)
+            ->setPrenom($prenom)
+            ->setEmail($pseudo.'@exemple.fr')
+            ->setDateNaissance(new \DateTimeImmutable($naissance))
+            ->setEstPrive($prive)
+            ->setCreatedAt(new \DateTimeImmutable('-'.$joursAnciennete.' days'))
+            ->setMotDePasse('');
+        $membre->setMotDePasse($this->hacheur->hashPassword($membre, ComptesFixtures::MOT_DE_PASSE));
+        $this->manager->persist($membre);
+
+        return $membre;
     }
 
     /**
-     * @param list<string> $cheminCategorie racine › sous-catégorie › catégorie
+     * @param list<Utilisateur> $membres
      */
-    private function article(Logement $logement, Utilisateur $proprietaire, Stockage $stockage, array $cheminCategorie, string $titre, ModeAjout $modeAjout): Article
+    private function logement(string $nom, array $membres): Logement
+    {
+        $logement = (new Logement())->setNom($nom);
+        foreach ($membres as $membre) {
+            $logement->ajouterMembre($membre);
+        }
+        $this->manager->persist($logement);
+
+        return $logement;
+    }
+
+    private function piece(Logement $logement, string $type, ?string $nom = null): Piece
+    {
+        $piece = (new Piece())->setType($this->getReference('type-piece-'.$type, TypePiece::class))->setNom($nom);
+        $logement->addPiece($piece);
+
+        return $piece;
+    }
+
+    private function stockage(Piece $piece, string $type, ?string $nom = null): Stockage
+    {
+        $stockage = (new Stockage())->setType($this->getReference('type-stockage-'.$type, TypeStockage::class))->setNom($nom);
+        $piece->addStockage($stockage);
+
+        return $stockage;
+    }
+
+    /**
+     * @param array<string, string> $details
+     */
+    private function article(Utilisateur $proprietaire, Stockage $stockage, string $categorie, string $titre, array $details, int $joursAvant, bool $prive = false, ?string $note = null, ModeAjout $mode = ModeAjout::SCAN_IMAGE): Article
     {
         $article = (new Article())
-            ->setLogement($logement)
             ->setProprietaire($proprietaire)
-            ->setStockage($stockage)
-            ->setCategorie($this->categorie($cheminCategorie))
+            ->setCategorie($this->getReference('categorie-'.$categorie, Categorie::class))
             ->setTitre($titre)
-            ->setModeAjout($modeAjout);
+            ->setNote($note)
+            ->setEstPrive($prive)
+            ->setModeAjout($mode)
+            ->setCreatedAt(new \DateTimeImmutable('-'.$joursAvant.' days'))
+            ->ranger($stockage->getPiece(), $stockage);
         $this->manager->persist($article);
+        $this->details[] = [$article, $details];
 
         return $article;
     }
 
+    private function creerDetails(): void
+    {
+        foreach ($this->details as [$article, $valeurs]) {
+            $famille = $article->getCategorie()->getFamille();
+            $detail = match ($famille) {
+                FamilleCategorie::VETEMENT, FamilleCategorie::ACCESSOIRE => (new DetailVetement($article))
+                    ->setMarque($valeurs['marque'] ?? null)->setCouleur($valeurs['couleur'] ?? null)->setMatiere($valeurs['matiere'] ?? null)
+                    ->setTaille($valeurs['taille'] ?? null)->setModele($valeurs['modele'] ?? null),
+                FamilleCategorie::LIVRE => (new DetailLivre($article))->setAuteur($valeurs['auteur'] ?? null),
+                FamilleCategorie::VINYLE => (new DetailVinyle($article))->setArtiste($valeurs['artiste'] ?? null)->setEan($valeurs['ean'] ?? null),
+                default => null,
+            };
+            if (null !== $detail) {
+                $this->manager->persist($detail);
+            }
+        }
+        $this->manager->flush();
+    }
+
+    private function pret(Article $article, Utilisateur $preteur, ?Utilisateur $emprunteur, ?string $nom, string $depuis, ?string $note = null, ?string $retourPrevu = null, ?string $rendu = null): void
+    {
+        $pret = (new Pret())->setArticle($article)->setPreteur($preteur)->setNote($note)->setDatePret(new \DateTimeImmutable($depuis.' midnight'));
+        null !== $emprunteur ? $pret->setEmprunteur($emprunteur) : $pret->setEmprunteurNom((string) $nom);
+        if (null !== $retourPrevu) {
+            $pret->setDateRetourPrevue(new \DateTimeImmutable($retourPrevu.' midnight'));
+        }
+        if (null !== $rendu) {
+            $pret->setDateRetourReelle(new \DateTimeImmutable($rendu.' midnight'));
+        } else {
+            $article->setStatut(StatutArticle::PRETE);
+        }
+        $this->manager->persist($pret);
+    }
+
+    private function annonce(Article $article, string $prix, EtatArticle $etat, string $depuis, ?Utilisateur $acheteur = null, ?string $reservee = null, ?string $vendue = null): Annonce
+    {
+        $annonce = (new Annonce())->setArticle($article)->setPrix($prix)->setEtat($etat)->setCreatedAt(new \DateTimeImmutable($depuis));
+        $article->setStatut(StatutArticle::EN_VENTE);
+        if (null !== $acheteur) {
+            $annonce->reserver($acheteur);
+        }
+        if (null !== $vendue) {
+            $annonce->marquerVendue();
+            $annonce->setVendueAt(new \DateTimeImmutable($vendue));
+            $article->setStatut(StatutArticle::VENDU);
+        }
+        $this->manager->persist($annonce);
+
+        return $annonce;
+    }
+
+    private function abonnement(Utilisateur $abonne, Utilisateur $suivi, bool $ami = false, bool $accepte = true): void
+    {
+        $abonnement = (new Abonnement())->setAbonne($abonne)->setSuivi($suivi);
+        if ($accepte) {
+            $abonnement->accepter();
+        }
+        $abonnement->setEstAmi($ami);
+        $this->manager->persist($abonnement);
+    }
+
     /**
-     * @param list<string> $chemin
+     * @param list<Article> $articles
      */
-    private function categorie(array $chemin): Categorie
+    private function look(Utilisateur $createur, string $titre, array $articles, string $creeIl, ?string $publieIl = null): Look
     {
-        $categorie = null;
-        foreach ($chemin as $nom) {
-            $categorie = $this->manager->getRepository(Categorie::class)->findOneBy(['nom' => $nom, 'parent' => $categorie])
-                ?? throw new \LogicException(\sprintf('Catégorie introuvable : %s', implode(' › ', $chemin)));
+        $look = (new Look())->setCreateur($createur)->setTitre($titre)->setCreatedAt(new \DateTimeImmutable($creeIl));
+        foreach (array_unique($articles, \SORT_REGULAR) as $article) {
+            $look->addArticle($article);
         }
+        if (null !== $publieIl) {
+            $look->publier();
+            $look->setPublieAt(new \DateTimeImmutable($publieIl));
+        }
+        $this->manager->persist($look);
 
-        return $categorie;
+        return $look;
     }
 
-    private function couleur(string $nom): Couleur
+    private function commentaire(Look $look, Utilisateur $auteur, string $texte, string $quand): Commentaire
     {
-        return $this->manager->getRepository(Couleur::class)->findOneBy(['nom' => $nom])
-            ?? throw new \LogicException(\sprintf('Couleur introuvable : %s', $nom));
+        $commentaire = (new Commentaire())->setLook($look)->setAuteur($auteur)->setContenu($texte)->setCreatedAt(new \DateTimeImmutable($quand));
+        $this->manager->persist($commentaire);
+
+        return $commentaire;
     }
 
-    private function marque(string $nom): Marque
+    private function commentaireArticle(Article $article, Utilisateur $auteur, string $texte, string $quand): void
     {
-        if (!isset($this->marques[$nom])) {
-            $this->marques[$nom] = (new Marque())->setNom($nom);
-            $this->manager->persist($this->marques[$nom]);
-        }
+        $this->manager->persist((new Commentaire())->setArticle($article)->setAuteur($auteur)->setContenu($texte)->setCreatedAt(new \DateTimeImmutable($quand)));
+    }
 
-        return $this->marques[$nom];
+    /**
+     * @param array<string, mixed> $donnees
+     */
+    private function notification(Utilisateur $destinataire, TypeNotification $type, ?Utilisateur $acteur, array $donnees, string $quand, bool $lue = false): void
+    {
+        $notification = (new Notification($destinataire, $type, $acteur, $donnees))->setCreatedAt(new \DateTimeImmutable($quand));
+        if ($lue) {
+            $notification->setLueAt(new \DateTimeImmutable($quand));
+        }
+        $this->manager->persist($notification);
+    }
+
+    private function signalement(Utilisateur $signaleur, TypeCible $type, int $cibleId, Utilisateur $membre, string $extrait, MotifSignalement $motif, ?string $precision): void
+    {
+        $this->manager->persist((new Signalement($signaleur, $type, $cibleId, $membre, $extrait))->setMotif($motif)->setPrecision($precision));
     }
 }

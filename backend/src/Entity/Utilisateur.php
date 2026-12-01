@@ -2,6 +2,8 @@
 
 namespace App\Entity;
 
+use App\Enum\StatutCompte;
+use App\Enum\StatutDemande;
 use App\Repository\UtilisateurRepository;
 use Doctrine\Common\Collections\ArrayCollection;
 use Doctrine\Common\Collections\Collection;
@@ -11,15 +13,16 @@ use Symfony\Bridge\Doctrine\Validator\Constraints\UniqueEntity;
 use Symfony\Component\Security\Core\User\PasswordAuthenticatedUserInterface;
 use Symfony\Component\Security\Core\User\UserInterface;
 use Symfony\Component\Validator\Constraints as Assert;
-use Symfony\Component\Validator\Context\ExecutionContextInterface;
 
 #[ORM\Entity(repositoryClass: UtilisateurRepository::class)]
 #[ORM\UniqueConstraint(name: 'uniq_utilisateur_email', columns: ['email'])]
 #[ORM\UniqueConstraint(name: 'uniq_utilisateur_pseudo', columns: ['pseudo'])]
-#[UniqueEntity(fields: ['email'], message: 'Cet email est déjà utilisé.')]
-#[UniqueEntity(fields: ['pseudo'], message: 'Ce pseudo est déjà utilisé.')]
+#[UniqueEntity(fields: ['email'], message: 'Cette adresse e-mail est déjà utilisée.')]
+#[UniqueEntity(fields: ['pseudo'], message: 'Ce nom d\'utilisateur est déjà pris.')]
 class Utilisateur implements UserInterface, PasswordAuthenticatedUserInterface
 {
+    public const LANGUES = ['fr', 'en', 'pt'];
+
     #[ORM\Id]
     #[ORM\GeneratedValue]
     #[ORM\Column]
@@ -40,20 +43,17 @@ class Utilisateur implements UserInterface, PasswordAuthenticatedUserInterface
     #[ORM\Column(length: 255)]
     private ?string $motDePasse = null;
 
-    #[ORM\Column(length: 30)]
+    #[ORM\Column(length: 50)]
     #[Assert\NotBlank]
-    #[Assert\Length(min: 3, max: 30)]
-    // Le pseudo apparaît dans l'adresse du profil (/membres/{pseudo})
-    #[Assert\Regex(pattern: '/^[a-zA-Z0-9._-]+$/', message: 'Utilisez uniquement des lettres sans accent, des chiffres, des points, des tirets ou des tirets bas.')]
-    private ?string $pseudo = null;
-
-    #[ORM\Column(length: 50, nullable: true)]
     #[Assert\Length(max: 50)]
     private ?string $prenom = null;
 
-    #[ORM\Column(length: 50, nullable: true)]
-    #[Assert\Length(max: 50)]
-    private ?string $nom = null;
+    /** « Nom d'utilisateur » : il apparaît dans l'adresse du profil et sous la forme @pseudo */
+    #[ORM\Column(length: 30)]
+    #[Assert\NotBlank]
+    #[Assert\Length(min: 3, max: 30)]
+    #[Assert\Regex(pattern: '/^[a-z0-9._-]+$/', message: 'Utilise uniquement des lettres minuscules sans accent, des chiffres, des points, des tirets ou des tirets bas.')]
+    private ?string $pseudo = null;
 
     #[ORM\Column(type: Types::DATE_IMMUTABLE)]
     #[Assert\NotNull]
@@ -71,26 +71,33 @@ class Utilisateur implements UserInterface, PasswordAuthenticatedUserInterface
     #[ORM\Column(options: ['default' => false])]
     private bool $estPrive = false;
 
-    #[ORM\ManyToOne(targetEntity: self::class)]
-    #[ORM\JoinColumn(onDelete: 'SET NULL')]
-    private ?Utilisateur $tuteur = null;
+    #[ORM\Column(length: 2, options: ['default' => 'fr'])]
+    #[Assert\Choice(choices: self::LANGUES)]
+    private string $langue = 'fr';
+
+    /** Dernière ville du générateur de looks, avec ses coordonnées pour la météo */
+    #[ORM\Column(length: 100, nullable: true)]
+    #[Assert\Length(max: 100)]
+    private ?string $ville = null;
+
+    #[ORM\Column(type: Types::DECIMAL, precision: 8, scale: 5, nullable: true)]
+    private ?string $latitude = null;
+
+    #[ORM\Column(type: Types::DECIMAL, precision: 8, scale: 5, nullable: true)]
+    private ?string $longitude = null;
+
+    #[ORM\Column(enumType: StatutCompte::class, options: ['default' => 'ACTIF'])]
+    private StatutCompte $statut = StatutCompte::ACTIF;
+
+    #[ORM\Column]
+    private \DateTimeImmutable $conditionsAccepteesAt;
 
     #[ORM\Column]
     private \DateTimeImmutable $createdAt;
 
-    /** Bloqué par le super admin : ne peut plus se connecter, sa session en cours est fermée */
-    #[ORM\Column(options: ['default' => false])]
-    private bool $estBloque = false;
-
-    /** Mise à jour à chaque connexion : sert aux indicateurs « membres actifs » du back office */
+    /** Mise à jour à chaque connexion */
     #[ORM\Column(nullable: true)]
     private ?\DateTimeImmutable $derniereConnexionAt = null;
-
-    /**
-     * @var Collection<int, Logement>
-     */
-    #[ORM\OneToMany(targetEntity: Logement::class, mappedBy: 'proprietaire')]
-    private Collection $logements;
 
     /**
      * @var Collection<int, MembreLogement>
@@ -98,46 +105,50 @@ class Utilisateur implements UserInterface, PasswordAuthenticatedUserInterface
     #[ORM\OneToMany(targetEntity: MembreLogement::class, mappedBy: 'utilisateur')]
     private Collection $appartenances;
 
+    /** Demande de rattachement d'un mineur à un adulte */
+    #[ORM\OneToOne(targetEntity: Rattachement::class, mappedBy: 'mineur')]
+    private ?Rattachement $rattachement = null;
+
     public function __construct()
     {
         $this->createdAt = new \DateTimeImmutable();
-        $this->logements = new ArrayCollection();
+        $this->conditionsAccepteesAt = new \DateTimeImmutable();
         $this->appartenances = new ArrayCollection();
     }
 
     public function estMineur(): bool
     {
-        if (null === $this->dateNaissance) {
-            return false;
-        }
-
-        return $this->dateNaissance > new \DateTimeImmutable('today -18 years');
+        return null !== $this->dateNaissance && $this->dateNaissance > new \DateTimeImmutable('today -18 years');
     }
 
-    #[Assert\Callback]
-    public function validerTuteur(ExecutionContextInterface $context): void
+    /** Mineur dont le rattachement n'est pas (encore) accepté : il peut tout consulter mais rien modifier */
+    public function estEnLectureSeule(): bool
     {
-        if (null !== $this->tuteur && $this->tuteur === $this) {
-            $context->buildViolation('Un membre ne peut pas être son propre tuteur.')
-                ->atPath('tuteur')
-                ->addViolation();
+        return $this->estMineur() && StatutDemande::ACCEPTEE !== $this->rattachement?->getStatut();
+    }
 
-            return;
-        }
+    /** L'adulte qui a accepté le rattachement de ce mineur */
+    public function getAdulteReferent(): ?Utilisateur
+    {
+        return StatutDemande::ACCEPTEE === $this->rattachement?->getStatut() ? $this->rattachement->getAdulte() : null;
+    }
 
-        if (!$this->estMineur()) {
-            return;
-        }
+    public function estAdmin(): bool
+    {
+        return \in_array('ROLE_ADMIN', $this->roles, true);
+    }
 
-        if (null === $this->tuteur) {
-            $context->buildViolation('Un membre mineur doit être rattaché à un tuteur.')
-                ->atPath('tuteur')
-                ->addViolation();
-        } elseif ($this->tuteur->estMineur()) {
-            $context->buildViolation('Le tuteur doit être majeur.')
-                ->atPath('tuteur')
-                ->addViolation();
-        }
+    public function estActif(): bool
+    {
+        return StatutCompte::ACTIF === $this->statut;
+    }
+
+    /**
+     * @return list<Logement>
+     */
+    public function getLogements(): array
+    {
+        return array_values(array_map(static fn (MembreLogement $m) => $m->getLogement(), $this->appartenances->toArray()));
     }
 
     public function getId(): ?int
@@ -152,7 +163,7 @@ class Utilisateur implements UserInterface, PasswordAuthenticatedUserInterface
 
     public function setEmail(string $email): static
     {
-        $this->email = $email;
+        $this->email = mb_strtolower(trim($email));
 
         return $this;
     }
@@ -167,10 +178,7 @@ class Utilisateur implements UserInterface, PasswordAuthenticatedUserInterface
      */
     public function getRoles(): array
     {
-        $roles = $this->roles;
-        $roles[] = 'ROLE_USER';
-
-        return array_values(array_unique($roles));
+        return array_values(array_unique([...$this->roles, 'ROLE_USER']));
     }
 
     /**
@@ -178,17 +186,12 @@ class Utilisateur implements UserInterface, PasswordAuthenticatedUserInterface
      */
     public function setRoles(array $roles): static
     {
-        $this->roles = $roles;
+        $this->roles = array_values($roles);
 
         return $this;
     }
 
     public function getPassword(): ?string
-    {
-        return $this->motDePasse;
-    }
-
-    public function getMotDePasse(): ?string
     {
         return $this->motDePasse;
     }
@@ -206,6 +209,18 @@ class Utilisateur implements UserInterface, PasswordAuthenticatedUserInterface
         // @deprecated, à supprimer lors du passage à Symfony 8
     }
 
+    public function getPrenom(): ?string
+    {
+        return $this->prenom;
+    }
+
+    public function setPrenom(string $prenom): static
+    {
+        $this->prenom = trim($prenom);
+
+        return $this;
+    }
+
     public function getPseudo(): ?string
     {
         return $this->pseudo;
@@ -213,31 +228,7 @@ class Utilisateur implements UserInterface, PasswordAuthenticatedUserInterface
 
     public function setPseudo(string $pseudo): static
     {
-        $this->pseudo = $pseudo;
-
-        return $this;
-    }
-
-    public function getPrenom(): ?string
-    {
-        return $this->prenom;
-    }
-
-    public function setPrenom(?string $prenom): static
-    {
-        $this->prenom = $prenom;
-
-        return $this;
-    }
-
-    public function getNom(): ?string
-    {
-        return $this->nom;
-    }
-
-    public function setNom(?string $nom): static
-    {
-        $this->nom = $nom;
+        $this->pseudo = mb_strtolower(trim($pseudo));
 
         return $this;
     }
@@ -247,7 +238,7 @@ class Utilisateur implements UserInterface, PasswordAuthenticatedUserInterface
         return $this->dateNaissance;
     }
 
-    public function setDateNaissance(\DateTimeImmutable $dateNaissance): static
+    public function setDateNaissance(?\DateTimeImmutable $dateNaissance): static
     {
         $this->dateNaissance = $dateNaissance;
 
@@ -273,7 +264,8 @@ class Utilisateur implements UserInterface, PasswordAuthenticatedUserInterface
 
     public function setBio(?string $bio): static
     {
-        $this->bio = $bio;
+        $bio = null === $bio ? null : trim($bio);
+        $this->bio = '' === $bio ? null : $bio;
 
         return $this;
     }
@@ -290,14 +282,67 @@ class Utilisateur implements UserInterface, PasswordAuthenticatedUserInterface
         return $this;
     }
 
-    public function isEstBloque(): bool
+    public function getLangue(): string
     {
-        return $this->estBloque;
+        return $this->langue;
     }
 
-    public function setEstBloque(bool $estBloque): static
+    public function setLangue(string $langue): static
     {
-        $this->estBloque = $estBloque;
+        $this->langue = $langue;
+
+        return $this;
+    }
+
+    public function getVille(): ?string
+    {
+        return $this->ville;
+    }
+
+    public function getLatitude(): ?float
+    {
+        return null === $this->latitude ? null : (float) $this->latitude;
+    }
+
+    public function getLongitude(): ?float
+    {
+        return null === $this->longitude ? null : (float) $this->longitude;
+    }
+
+    public function setPosition(?string $ville, ?float $latitude, ?float $longitude): static
+    {
+        $this->ville = null === $ville ? null : mb_substr($ville, 0, 100);
+        $this->latitude = null === $latitude ? null : number_format($latitude, 5, '.', '');
+        $this->longitude = null === $longitude ? null : number_format($longitude, 5, '.', '');
+
+        return $this;
+    }
+
+    public function getStatut(): StatutCompte
+    {
+        return $this->statut;
+    }
+
+    public function setStatut(StatutCompte $statut): static
+    {
+        $this->statut = $statut;
+
+        return $this;
+    }
+
+    public function getConditionsAccepteesAt(): \DateTimeImmutable
+    {
+        return $this->conditionsAccepteesAt;
+    }
+
+    public function getCreatedAt(): \DateTimeImmutable
+    {
+        return $this->createdAt;
+    }
+
+    public function setCreatedAt(\DateTimeImmutable $createdAt): static
+    {
+        $this->createdAt = $createdAt;
 
         return $this;
     }
@@ -314,51 +359,6 @@ class Utilisateur implements UserInterface, PasswordAuthenticatedUserInterface
         return $this;
     }
 
-    public function estAdmin(): bool
-    {
-        return \in_array('ROLE_ADMIN', $this->roles, true) || $this->estSuperAdmin();
-    }
-
-    public function estSuperAdmin(): bool
-    {
-        return \in_array('ROLE_SUPER_ADMIN', $this->roles, true);
-    }
-
-    public function getTuteur(): ?Utilisateur
-    {
-        return $this->tuteur;
-    }
-
-    public function setTuteur(?Utilisateur $tuteur): static
-    {
-        $this->tuteur = $tuteur;
-
-        return $this;
-    }
-
-    public function getCreatedAt(): \DateTimeImmutable
-    {
-        return $this->createdAt;
-    }
-
-    /**
-     * @return Collection<int, Logement>
-     */
-    public function getLogements(): Collection
-    {
-        return $this->logements;
-    }
-
-    public function addLogement(Logement $logement): static
-    {
-        if (!$this->logements->contains($logement)) {
-            $this->logements->add($logement);
-            $logement->setProprietaire($this);
-        }
-
-        return $this;
-    }
-
     /**
      * @return Collection<int, MembreLogement>
      */
@@ -367,12 +367,14 @@ class Utilisateur implements UserInterface, PasswordAuthenticatedUserInterface
         return $this->appartenances;
     }
 
-    public function addAppartenance(MembreLogement $appartenance): static
+    public function getRattachement(): ?Rattachement
     {
-        if (!$this->appartenances->contains($appartenance)) {
-            $this->appartenances->add($appartenance);
-            $appartenance->setUtilisateur($this);
-        }
+        return $this->rattachement;
+    }
+
+    public function setRattachement(?Rattachement $rattachement): static
+    {
+        $this->rattachement = $rattachement;
 
         return $this;
     }

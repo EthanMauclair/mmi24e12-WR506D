@@ -2,80 +2,78 @@
 
 namespace App\Entity;
 
+use App\Enum\Climat;
 use App\Enum\FamilleCategorie;
 use App\Enum\ZoneTenue;
 use App\Repository\CategorieRepository;
-use Doctrine\Common\Collections\ArrayCollection;
-use Doctrine\Common\Collections\Collection;
 use Doctrine\ORM\Mapping as ORM;
 use Symfony\Bridge\Doctrine\Validator\Constraints\UniqueEntity;
 use Symfony\Component\Validator\Constraints as Assert;
+use Symfony\Component\Validator\Context\ExecutionContextInterface;
 
+/**
+ * Catégorie d'article (liste plate gérée par l'administrateur).
+ * La famille décide des détails demandés sur la fiche ; la zone et le climat servent au générateur de looks.
+ */
 #[ORM\Entity(repositoryClass: CategorieRepository::class)]
-#[ORM\UniqueConstraint(name: 'uniq_categorie_parent_nom', columns: ['parent_id', 'nom'])]
-#[UniqueEntity(fields: ['parent', 'nom'], ignoreNull: false, message: 'Cette catégorie existe déjà à cet endroit.')]
+#[ORM\UniqueConstraint(name: 'uniq_categorie_nom', columns: ['nom'])]
+#[UniqueEntity(fields: ['nom'], message: 'Cette catégorie existe déjà.')]
 class Categorie
 {
+    /** Champs demandés sur la fiche, par famille */
+    public const CHAMPS = [
+        'VETEMENT' => ['marque', 'couleur', 'matiere', 'taille'],
+        'ACCESSOIRE' => ['marque', 'modele', 'couleur', 'matiere'],
+        'LIVRE' => ['auteur'],
+        'VINYLE' => ['artiste'],
+        'AUTRE' => [],
+    ];
+
     #[ORM\Id]
     #[ORM\GeneratedValue]
     #[ORM\Column]
     private ?int $id = null;
 
-    #[ORM\ManyToOne(targetEntity: self::class, inversedBy: 'enfants')]
-    #[ORM\JoinColumn(onDelete: 'RESTRICT')]
-    private ?Categorie $parent = null;
-
     #[ORM\Column(length: 80)]
-    #[Assert\NotBlank]
+    #[Assert\NotBlank(message: 'Donne un nom à la catégorie.')]
     #[Assert\Length(max: 80)]
     private ?string $nom = null;
 
     #[ORM\Column(enumType: FamilleCategorie::class)]
-    #[Assert\NotNull]
+    #[Assert\NotNull(message: 'Choisis une famille.')]
     private ?FamilleCategorie $famille = null;
 
-    #[ORM\Column(nullable: true, enumType: ZoneTenue::class)]
+    #[ORM\Column(enumType: ZoneTenue::class, nullable: true)]
     private ?ZoneTenue $zoneTenue = null;
 
-    /**
-     * @var Collection<int, Categorie>
-     */
-    #[ORM\OneToMany(targetEntity: self::class, mappedBy: 'parent')]
-    private Collection $enfants;
+    #[ORM\Column(enumType: Climat::class, options: ['default' => 'TOUS'])]
+    private Climat $climat = Climat::TOUS;
 
-    public function __construct()
+    #[Assert\Callback]
+    public function validerZone(ExecutionContextInterface $context): void
     {
-        $this->enfants = new ArrayCollection();
+        if ($this->estPortable() && null === $this->zoneTenue) {
+            $context->buildViolation('Choisis la zone de tenue de cette catégorie.')->atPath('zoneTenue')->addViolation();
+        }
+    }
+
+    /** Vêtement ou accessoire : peut entrer dans un look */
+    public function estPortable(): bool
+    {
+        return \in_array($this->famille, [FamilleCategorie::VETEMENT, FamilleCategorie::ACCESSOIRE], true);
     }
 
     /**
-     * Chemin complet depuis la racine, ex. « Femmes › Pulls et sweats › Pulls ».
+     * @return list<string>
      */
-    public function getChemin(): string
+    public function getChamps(): array
     {
-        $noms = [];
-        for ($categorie = $this; null !== $categorie; $categorie = $categorie->getParent()) {
-            array_unshift($noms, $categorie->getNom());
-        }
-
-        return implode(' › ', $noms);
+        return null === $this->famille ? [] : self::CHAMPS[$this->famille->value];
     }
 
     public function getId(): ?int
     {
         return $this->id;
-    }
-
-    public function getParent(): ?Categorie
-    {
-        return $this->parent;
-    }
-
-    public function setParent(?Categorie $parent): static
-    {
-        $this->parent = $parent;
-
-        return $this;
     }
 
     public function getNom(): ?string
@@ -85,7 +83,7 @@ class Categorie
 
     public function setNom(string $nom): static
     {
-        $this->nom = $nom;
+        $this->nom = trim($nom);
 
         return $this;
     }
@@ -95,7 +93,7 @@ class Categorie
         return $this->famille;
     }
 
-    public function setFamille(FamilleCategorie $famille): static
+    public function setFamille(?FamilleCategorie $famille): static
     {
         $this->famille = $famille;
 
@@ -114,20 +112,14 @@ class Categorie
         return $this;
     }
 
-    /**
-     * @return Collection<int, Categorie>
-     */
-    public function getEnfants(): Collection
+    public function getClimat(): Climat
     {
-        return $this->enfants;
+        return $this->climat;
     }
 
-    public function addEnfant(Categorie $enfant): static
+    public function setClimat(Climat $climat): static
     {
-        if (!$this->enfants->contains($enfant)) {
-            $this->enfants->add($enfant);
-            $enfant->setParent($this);
-        }
+        $this->climat = $climat;
 
         return $this;
     }

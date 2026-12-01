@@ -28,11 +28,55 @@ final class ServiceMeteo
         82 => 'Fortes averses', 85 => 'Averses de neige', 86 => 'Averses de neige', 95 => 'Orage', 96 => 'Orage', 99 => 'Orage',
     ];
 
+    private const URL_RECHERCHE_VILLE = 'https://geocoding-api.open-meteo.com/v1/search';
+
     public function __construct(
         private readonly HttpClientInterface $client,
         private readonly CacheInterface $cache,
         private readonly LoggerInterface $logger,
     ) {
+    }
+
+    /**
+     * Ville saisie par l'utilisateur → nom officiel et coordonnées (géocodage d'Open-Meteo, gratuit et sans clé).
+     *
+     * @return array{nom: string, latitude: float, longitude: float}|null null si la ville est inconnue
+     *
+     * @throws MeteoIndisponibleException si le service ne répond pas
+     */
+    public function chercherVille(string $nom, string $langue = 'fr'): ?array
+    {
+        $nom = trim($nom);
+        $resultat = $this->cache->get('ville_'.md5(mb_strtolower($nom).'_'.$langue), function (ItemInterface $element) use ($nom, $langue): array|false|null {
+            $element->expiresAfter(86400);
+            try {
+                $reponse = $this->client->request('GET', self::URL_RECHERCHE_VILLE, [
+                    'query' => ['name' => $nom, 'count' => 1, 'language' => $langue, 'format' => 'json'],
+                    'timeout' => 5,
+                ])->toArray();
+            } catch (ExceptionInterface $e) {
+                $this->logger->warning('Recherche de ville impossible : {erreur}', ['erreur' => $e->getMessage()]);
+                $element->expiresAfter(30);
+
+                return false;
+            }
+            $ville = $reponse['results'][0] ?? null;
+
+            return null === $ville ? null : ['nom' => (string) $ville['name'], 'latitude' => (float) $ville['latitude'], 'longitude' => (float) $ville['longitude']];
+        });
+        if (false === $resultat) {
+            throw new MeteoIndisponibleException();
+        }
+
+        return $resultat;
+    }
+
+    /**
+     * Nom de la ville à une position (géolocalisation du navigateur).
+     */
+    public function villeA(float $latitude, float $longitude): ?string
+    {
+        return $this->ville(round($latitude, 2), round($longitude, 2));
     }
 
     /**

@@ -2,15 +2,19 @@
 
 namespace App\Entity;
 
+use App\Enum\EtatArticle;
 use App\Enum\StatutAnnonce;
 use App\Repository\AnnonceRepository;
 use App\Validator\UneSeuleAnnonceActive;
 use Doctrine\DBAL\Types\Types;
 use Doctrine\ORM\Mapping as ORM;
 use Symfony\Component\Validator\Constraints as Assert;
-use Symfony\Component\Validator\Context\ExecutionContextInterface;
 
+/**
+ * Mise en vente d'un article à prix fixe : en vente › réservée › vendue (ou retirée).
+ */
 #[ORM\Entity(repositoryClass: AnnonceRepository::class)]
+#[ORM\Index(name: 'idx_annonce_statut', columns: ['statut'])]
 #[UneSeuleAnnonceActive]
 class Annonce
 {
@@ -21,48 +25,78 @@ class Annonce
 
     #[ORM\ManyToOne]
     #[ORM\JoinColumn(nullable: false, onDelete: 'CASCADE')]
-    #[Assert\NotNull]
     private ?Article $article = null;
 
-    #[ORM\ManyToOne]
-    #[ORM\JoinColumn(onDelete: 'SET NULL')]
-    private ?Utilisateur $acheteur = null;
-
     #[ORM\Column(type: Types::DECIMAL, precision: 8, scale: 2)]
-    #[Assert\NotBlank]
-    #[Assert\Positive]
+    #[Assert\NotBlank(message: 'Indique un prix.')]
+    #[Assert\Positive(message: 'Le prix doit être supérieur à 0.')]
+    #[Assert\LessThan(value: 1000000, message: 'Ce prix est trop élevé.')]
     private ?string $prix = null;
 
-    #[ORM\Column(type: Types::TEXT, nullable: true)]
-    private ?string $description = null;
+    #[ORM\Column(enumType: EtatArticle::class)]
+    #[Assert\NotNull(message: 'Choisis l\'état de l\'article.')]
+    private ?EtatArticle $etat = null;
 
-    #[ORM\Column(enumType: StatutAnnonce::class, options: ['default' => 'EN_LIGNE'])]
-    private StatutAnnonce $statut = StatutAnnonce::EN_LIGNE;
+    #[ORM\Column(enumType: StatutAnnonce::class, options: ['default' => 'EN_VENTE'])]
+    private StatutAnnonce $statut = StatutAnnonce::EN_VENTE;
+
+    /** La personne qui réserve, puis achète */
+    #[ORM\ManyToOne]
+    #[ORM\JoinColumn(nullable: true, onDelete: 'SET NULL')]
+    private ?Utilisateur $acheteur = null;
 
     #[ORM\Column]
     private \DateTimeImmutable $createdAt;
 
     #[ORM\Column(nullable: true)]
+    private ?\DateTimeImmutable $reserveeAt = null;
+
+    #[ORM\Column(nullable: true)]
     private ?\DateTimeImmutable $vendueAt = null;
+
+    #[ORM\Column(nullable: true)]
+    private ?\DateTimeImmutable $retireeAt = null;
 
     public function __construct()
     {
         $this->createdAt = new \DateTimeImmutable();
     }
 
+    /** En vente ou réservée */
     public function estActive(): bool
     {
-        return \in_array($this->statut, [StatutAnnonce::EN_LIGNE, StatutAnnonce::RESERVEE], true);
+        return \in_array($this->statut, [StatutAnnonce::EN_VENTE, StatutAnnonce::RESERVEE], true);
     }
 
-    #[Assert\Callback]
-    public function validerArticle(ExecutionContextInterface $context): void
+    public function getVendeur(): ?Utilisateur
     {
-        if (null !== $this->article && $this->article->isEstPersonnel()) {
-            $context->buildViolation('Un article personnel ne peut pas être mis en vente.')
-                ->atPath('article')
-                ->addViolation();
-        }
+        return $this->article?->getProprietaire();
+    }
+
+    public function reserver(Utilisateur $acheteur): void
+    {
+        $this->statut = StatutAnnonce::RESERVEE;
+        $this->acheteur = $acheteur;
+        $this->reserveeAt = new \DateTimeImmutable();
+    }
+
+    public function annulerReservation(): void
+    {
+        $this->statut = StatutAnnonce::EN_VENTE;
+        $this->acheteur = null;
+        $this->reserveeAt = null;
+    }
+
+    public function marquerVendue(): void
+    {
+        $this->statut = StatutAnnonce::VENDUE;
+        $this->vendueAt = new \DateTimeImmutable();
+    }
+
+    public function retirer(): void
+    {
+        $this->statut = StatutAnnonce::RETIREE;
+        $this->retireeAt = new \DateTimeImmutable();
     }
 
     public function getId(): ?int
@@ -75,21 +109,9 @@ class Annonce
         return $this->article;
     }
 
-    public function setArticle(?Article $article): static
+    public function setArticle(Article $article): static
     {
         $this->article = $article;
-
-        return $this;
-    }
-
-    public function getAcheteur(): ?Utilisateur
-    {
-        return $this->acheteur;
-    }
-
-    public function setAcheteur(?Utilisateur $acheteur): static
-    {
-        $this->acheteur = $acheteur;
 
         return $this;
     }
@@ -99,21 +121,21 @@ class Annonce
         return $this->prix;
     }
 
-    public function setPrix(string $prix): static
+    public function setPrix(string|float|null $prix): static
     {
-        $this->prix = $prix;
+        $this->prix = null === $prix ? null : (string) $prix;
 
         return $this;
     }
 
-    public function getDescription(): ?string
+    public function getEtat(): ?EtatArticle
     {
-        return $this->description;
+        return $this->etat;
     }
 
-    public function setDescription(?string $description): static
+    public function setEtat(?EtatArticle $etat): static
     {
-        $this->description = $description;
+        $this->etat = $etat;
 
         return $this;
     }
@@ -123,11 +145,9 @@ class Annonce
         return $this->statut;
     }
 
-    public function setStatut(StatutAnnonce $statut): static
+    public function getAcheteur(): ?Utilisateur
     {
-        $this->statut = $statut;
-
-        return $this;
+        return $this->acheteur;
     }
 
     public function getCreatedAt(): \DateTimeImmutable
@@ -135,15 +155,33 @@ class Annonce
         return $this->createdAt;
     }
 
+    public function setCreatedAt(\DateTimeImmutable $createdAt): static
+    {
+        $this->createdAt = $createdAt;
+
+        return $this;
+    }
+
+    public function getReserveeAt(): ?\DateTimeImmutable
+    {
+        return $this->reserveeAt;
+    }
+
     public function getVendueAt(): ?\DateTimeImmutable
     {
         return $this->vendueAt;
     }
 
+    /** Réservé aux fixtures de démonstration */
     public function setVendueAt(?\DateTimeImmutable $vendueAt): static
     {
         $this->vendueAt = $vendueAt;
 
         return $this;
+    }
+
+    public function getRetireeAt(): ?\DateTimeImmutable
+    {
+        return $this->retireeAt;
     }
 }

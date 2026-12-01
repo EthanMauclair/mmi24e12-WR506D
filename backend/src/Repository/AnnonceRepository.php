@@ -4,11 +4,11 @@ namespace App\Repository;
 
 use App\Entity\Annonce;
 use App\Entity\Article;
-use App\Entity\DetailVetement;
 use App\Entity\Utilisateur;
-use App\Enum\FamilleCategorie;
 use App\Enum\StatutAnnonce;
+use App\Enum\StatutCompte;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
+use Doctrine\ORM\QueryBuilder;
 use Doctrine\Persistence\ManagerRegistry;
 
 /**
@@ -16,13 +16,15 @@ use Doctrine\Persistence\ManagerRegistry;
  */
 class AnnonceRepository extends ServiceEntityRepository
 {
+    public const ACTIVES = [StatutAnnonce::EN_VENTE, StatutAnnonce::RESERVEE];
+
     public function __construct(ManagerRegistry $registry)
     {
         parent::__construct($registry, Annonce::class);
     }
 
     /**
-     * Indique si l'article de l'annonce a déjà une autre annonce en ligne ou réservée.
+     * Indique si l'article de l'annonce a déjà une autre annonce en vente ou réservée.
      */
     public function existeAutreAnnonceActive(Annonce $annonce): bool
     {
@@ -31,7 +33,7 @@ class AnnonceRepository extends ServiceEntityRepository
             ->andWhere('a.article = :article')
             ->andWhere('a.statut IN (:statuts)')
             ->setParameter('article', $annonce->getArticle())
-            ->setParameter('statuts', [StatutAnnonce::EN_LIGNE, StatutAnnonce::RESERVEE]);
+            ->setParameter('statuts', self::ACTIVES);
 
         if (null !== $annonce->getId()) {
             $qb->andWhere('a.id != :id')->setParameter('id', $annonce->getId());
@@ -40,50 +42,85 @@ class AnnonceRepository extends ServiceEntityRepository
         return (int) $qb->getQuery()->getSingleScalarResult() > 0;
     }
 
-    public function findActive(Article $article): ?Annonce
+    public function active(Article $article): ?Annonce
     {
-        return $this->createQueryBuilder('a')
-            ->andWhere('a.article = :article')
-            ->andWhere('a.statut IN (:statuts)')
-            ->setParameter('article', $article)
-            ->setParameter('statuts', [StatutAnnonce::EN_LIGNE, StatutAnnonce::RESERVEE])
-            ->getQuery()
-            ->getOneOrNullResult();
+        return $this->findOneBy(['article' => $article, 'statut' => self::ACTIVES]);
     }
 
     /**
-     * Annonces du marché : en ligne et réservées, les plus récentes d'abord.
-     *
-     * @param list<FamilleCategorie> $familles vide : toutes
-     * @param Utilisateur|null       $vendeur  seulement les annonces de ce membre (« Mes annonces »)
-     *
-     * @return list<Annonce>
+     * Marché : annonces en vente ou réservées de comptes actifs, les plus récentes d'abord.
      */
-    public function rechercher(string $texte, array $familles, ?Utilisateur $vendeur, int $limite = 60): array
+    public function requeteMarche(?int $categorieId, ?string $recherche): QueryBuilder
     {
         $requete = $this->createQueryBuilder('an')
             ->join('an.article', 'a')->addSelect('a')
-            ->join('a.categorie', 'c')
+            ->join('a.categorie', 'c')->addSelect('c')
             ->join('a.proprietaire', 'v')->addSelect('v')
-            ->leftJoin(DetailVetement::class, 'dv', 'WITH', 'dv.article = a')
-            ->leftJoin('dv.marque', 'm')
-            ->andWhere('an.statut IN (:statuts)')
-            ->setParameter('statuts', [StatutAnnonce::EN_LIGNE, StatutAnnonce::RESERVEE])
+            ->andWhere('an.statut IN (:actives)')
+            ->andWhere('v.statut = :actif')
+            ->setParameter('actives', self::ACTIVES)
+            ->setParameter('actif', StatutCompte::ACTIF)
             ->orderBy('an.createdAt', 'DESC')
-            ->addOrderBy('an.id', 'DESC')
-            ->setMaxResults($limite);
-
-        if ('' !== $texte) {
-            $requete->andWhere('a.titre LIKE :texte OR c.nom LIKE :texte OR m.nom LIKE :texte OR v.pseudo LIKE :texte')
-                ->setParameter('texte', '%'.addcslashes($texte, '%_').'%');
+            ->addOrderBy('an.id', 'DESC');
+        if (null !== $categorieId) {
+            $requete->andWhere('a.categorie = :categorie')->setParameter('categorie', $categorieId);
         }
-        if ([] !== $familles) {
-            $requete->andWhere('c.famille IN (:familles)')->setParameter('familles', $familles);
-        }
-        if (null !== $vendeur) {
-            $requete->andWhere('a.proprietaire = :vendeur')->setParameter('vendeur', $vendeur);
+        if (null !== $recherche && '' !== trim($recherche)) {
+            $requete->andWhere('a.titre LIKE :texte OR c.nom LIKE :texte')
+                ->setParameter('texte', '%'.addcslashes(trim($recherche), '%_').'%');
         }
 
-        return $requete->getQuery()->getResult();
+        return $requete;
+    }
+
+    /**
+     * Rubrique « En vente » d'un profil.
+     */
+    public function requeteEnVente(Utilisateur $vendeur, ?int $categorieId): QueryBuilder
+    {
+        $requete = $this->createQueryBuilder('an')
+            ->join('an.article', 'a')->addSelect('a')
+            ->andWhere('a.proprietaire = :vendeur')
+            ->andWhere('an.statut IN (:actives)')
+            ->setParameter('vendeur', $vendeur)
+            ->setParameter('actives', self::ACTIVES)
+            ->orderBy('an.createdAt', 'DESC');
+        if (null !== $categorieId) {
+            $requete->andWhere('a.categorie = :categorie')->setParameter('categorie', $categorieId);
+        }
+
+        return $requete;
+    }
+
+    /**
+     * Mes ventes : annonces en cours (en vente ou réservées), ou historique des ventes conclues.
+     */
+    public function requeteMesVentes(Utilisateur $vendeur, bool $historique): QueryBuilder
+    {
+        return $this->createQueryBuilder('an')
+            ->join('an.article', 'a')->addSelect('a')
+            ->andWhere('a.proprietaire = :vendeur')
+            ->andWhere('an.statut IN (:statuts)')
+            ->setParameter('vendeur', $vendeur)
+            ->setParameter('statuts', $historique ? [StatutAnnonce::VENDUE] : self::ACTIVES)
+            ->orderBy($historique ? 'an.vendueAt' : 'an.createdAt', 'DESC')
+            ->addOrderBy('an.id', 'DESC');
+    }
+
+    /**
+     * Mes achats : mes réservations en cours et mes achats conclus.
+     */
+    public function requeteMesAchats(Utilisateur $acheteur): QueryBuilder
+    {
+        return $this->createQueryBuilder('an')
+            ->join('an.article', 'a')->addSelect('a')
+            ->andWhere('an.acheteur = :acheteur')
+            ->andWhere('an.statut IN (:statuts)')
+            ->setParameter('acheteur', $acheteur)
+            ->setParameter('statuts', [StatutAnnonce::RESERVEE, StatutAnnonce::VENDUE])
+            ->addSelect('CASE WHEN an.statut = :reservee THEN 0 ELSE 1 END AS HIDDEN ordre')
+            ->setParameter('reservee', StatutAnnonce::RESERVEE)
+            ->orderBy('ordre', 'ASC')
+            ->addOrderBy('an.reserveeAt', 'DESC');
     }
 }
