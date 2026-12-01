@@ -5,3 +5,8 @@ framework:
             policy: sliding_window
             limit: 30
             interval: '1 hour'
+        # Mot de passe oublié : limite les e-mails envoyés pour une même adresse
+        mot_de_passe_oubli:
+            policy: sliding_window
+            limit: 3
+            interval: '15 minutes'
