@@ -1,7 +1,7 @@
 <script setup>
 import { computed, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { RouterLink, useRouter } from 'vue-router'
+import { RouterLink } from 'vue-router'
 import EtatVide from '@/components/EtatVide.vue'
 import Feuille from '@/components/Feuille.vue'
 import FiltreCategories from '@/components/FiltreCategories.vue'
@@ -18,7 +18,6 @@ import { corpsLieu } from '@/utils/lieux'
 
 // Maquettes 04 (aucun logement) et 07 (vue principale)
 const { t } = useI18n()
-const router = useRouter()
 const session = useSessionStore()
 const logements = useLogementsStore()
 const referentiels = useReferentielsStore()
@@ -70,7 +69,8 @@ async function charger() {
 
 function basculer(pieceId) {
   const nouvelles = new Set(ouvertes.value)
-  nouvelles.has(pieceId) ? nouvelles.delete(pieceId) : nouvelles.add(pieceId)
+  if (nouvelles.has(pieceId)) nouvelles.delete(pieceId)
+  else nouvelles.add(pieceId)
   ouvertes.value = nouvelles
 }
 

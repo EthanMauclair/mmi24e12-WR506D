@@ -1,7 +1,7 @@
 <script setup>
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { RouterLink, useRouter } from 'vue-router'
+import { RouterLink } from 'vue-router'
 import Champ from '@/components/Champ.vue'
 import Feuille from '@/components/Feuille.vue'
 import Icone from '@/components/Icone.vue'
@@ -12,7 +12,6 @@ import { useSessionStore } from '@/stores/session'
 
 // Maquettes 03a (demande) et 03b (en attente, lecture seule)
 const { t } = useI18n()
-const router = useRouter()
 const session = useSessionStore()
 const { enCours, erreur, erreurs, envoyer } = useEnvoi()
 
