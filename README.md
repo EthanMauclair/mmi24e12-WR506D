@@ -138,6 +138,28 @@ docker compose exec php bin/console app:admin:nommer lea.martin --retirer
 
 Ce qu'une personne n'a pas le droit de voir répond **404**, jamais 403, pour ne pas révéler que cela existe.
 
+## Interface
+
+Les écrans suivent les maquettes `penderie-maquettes` : une version mobile (390 px) et une version ordinateur (1440 px).
+
+- **Mise en page** :
+  - sur mobile, une barre de 5 onglets en bas (Logement, Fil, Scan au centre, Marché, Profil) ;
+  - à partir de 1024 px, une barre latérale ;
+  - le back office a son propre cadre, avec sa navigation.
+- **Écrans** :
+  - accès : connexion, inscription, mot de passe oublié, rattachement d'un mineur ;
+  - logement : pièces, stockages, recherche « Où est rangé… ? », membres, invitations ;
+  - scan : photo, analysée en arrière-plan, ou code-barres ;
+  - article : fiche, modification, prêt, mise en vente ;
+  - social : fil, profil, abonnés, notifications, paramètres, tableau de bord ;
+  - marché : annonces, ventes, achats, messagerie, prêts ;
+  - looks : générateur, mes looks, page d'un look ;
+  - back office : tableau de bord, comptes et inspection, listes fixes, signalements, journal.
+- **Langues** : tous les textes sont dans `frontend/src/i18n/` (`fr.json`, `en.json`, `pt.json`, mêmes clés dans les trois fichiers). Le caractère `@` s'y écrit `{'@'}` (syntaxe de vue-i18n).
+- **Socle** :
+  - les couleurs, les espacements et les composants communs (boutons, cartes, onglets, bandeaux, badges) sont dans `frontend/src/assets/main.css` ;
+  - les composants réutilisables sont dans `frontend/src/components/`.
+
 ## API
 
 La liste complète des demandes (132 routes), avec leurs paramètres, leurs réponses et leurs erreurs, est dans [backend/openapi.yaml](backend/openapi.yaml). Ouvrez-la dans [Swagger Editor](https://editor.swagger.io) ou importez-la dans Postman.
