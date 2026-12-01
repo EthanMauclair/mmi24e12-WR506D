@@ -11,6 +11,9 @@ use Symfony\Component\Security\Core\Exception\TooManyLoginAttemptsAuthentication
 use Symfony\Component\Security\Http\Authentication\AuthenticationFailureHandlerInterface;
 use Symfony\Contracts\Translation\TranslatorInterface;
 
+/**
+ * Connexion refusée : 401 (identifiants faux, compte bloqué ou banni), 429 après 5 échecs.
+ */
 final class ConnexionEchoueeHandler implements AuthenticationFailureHandlerInterface
 {
     public function __construct(private readonly TranslatorInterface $traducteur)
@@ -21,15 +24,15 @@ final class ConnexionEchoueeHandler implements AuthenticationFailureHandlerInter
     {
         if ($exception instanceof TooManyLoginAttemptsAuthenticationException) {
             return new JsonResponse(
-                ['message' => $this->traducteur->trans('Trop de tentatives de connexion. Réessayez dans quelques minutes.')],
+                ['message' => $this->traducteur->trans('Trop de tentatives de connexion. Réessaie dans quelques minutes.')],
                 Response::HTTP_TOO_MANY_REQUESTS,
             );
         }
 
-        if ($exception instanceof CustomUserMessageAccountStatusException) {
-            return new JsonResponse(['message' => $this->traducteur->trans($exception->getMessageKey())], Response::HTTP_FORBIDDEN);
-        }
+        $message = $exception instanceof CustomUserMessageAccountStatusException
+            ? $exception->getMessageKey()
+            : 'Adresse e-mail ou mot de passe incorrect.';
 
-        return new JsonResponse(['message' => $this->traducteur->trans('E-mail ou mot de passe incorrect.')], Response::HTTP_UNAUTHORIZED);
+        return new JsonResponse(['message' => $this->traducteur->trans($message)], Response::HTTP_UNAUTHORIZED);
     }
 }

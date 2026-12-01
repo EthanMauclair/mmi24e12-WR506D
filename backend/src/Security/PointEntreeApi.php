@@ -20,6 +20,6 @@ final class PointEntreeApi implements AuthenticationEntryPointInterface
 
     public function start(Request $request, ?AuthenticationException $authException = null): Response
     {
-        return new JsonResponse(['message' => $this->traducteur->trans('Vous devez être connecté.')], Response::HTTP_UNAUTHORIZED);
+        return new JsonResponse(['message' => $this->traducteur->trans('Tu dois être connecté.')], Response::HTTP_UNAUTHORIZED);
     }
 }

@@ -15,12 +15,17 @@ use Symfony\Component\Security\Http\Event\LoginSuccessEvent;
 use Symfony\Contracts\Translation\TranslatorInterface;
 
 /**
- * Suivi des comptes pour le back office :
- * - la date de dernière connexion est enregistrée à chaque connexion (indicateur « membres actifs ») ;
- * - un membre bloqué alors qu'il est connecté est déconnecté dès sa requête suivante.
+ * Suivi des comptes :
+ * - la date de dernière connexion est enregistrée à chaque connexion ;
+ * - un membre bloqué ou banni alors qu'il est connecté est déconnecté dès sa requête suivante (401) ;
+ * - un mineur dont le rattachement n'est pas accepté ne peut que consulter (403 sur toute écriture,
+ *   sauf celles de son rattachement et de son compte).
  */
 final class SuiviConnexionSubscriber implements EventSubscriberInterface
 {
+    /** Écritures permises à un mineur en attente de rattachement */
+    private const ECRITURES_PERMISES_LECTURE_SEULE = '#^/api/(deconnexion|moi(/rattachement|/mot-de-passe|/avatar)?|notifications/lecture)$#';
+
     public function __construct(
         private readonly EntityManagerInterface $em,
         private readonly Security $security,
@@ -33,7 +38,7 @@ final class SuiviConnexionSubscriber implements EventSubscriberInterface
         return [
             LoginSuccessEvent::class => 'surConnexion',
             // Après le pare-feu (priorité 8), qui a chargé l'utilisateur de la session
-            KernelEvents::REQUEST => ['verifierBlocage', 0],
+            KernelEvents::REQUEST => ['verifierCompte', 0],
         ];
     }
 
@@ -46,16 +51,31 @@ final class SuiviConnexionSubscriber implements EventSubscriberInterface
         }
     }
 
-    public function verifierBlocage(RequestEvent $event): void
+    public function verifierCompte(RequestEvent $event): void
     {
-        if (!$event->isMainRequest() || !str_starts_with($event->getRequest()->getPathInfo(), '/api/')) {
+        $requete = $event->getRequest();
+        $chemin = $requete->getPathInfo();
+        if (!$event->isMainRequest() || !str_starts_with($chemin, '/api/')) {
             return;
         }
 
         $utilisateur = $this->security->getUser();
-        if ($utilisateur instanceof Utilisateur && $utilisateur->isEstBloque()) {
+        if (!$utilisateur instanceof Utilisateur) {
+            return;
+        }
+
+        if (null !== $message = VerificateurCompte::message($utilisateur)) {
             $this->security->logout(false);
-            $event->setResponse(new JsonResponse(['message' => $this->traducteur->trans(VerificateurCompte::MESSAGE_BLOQUE)], Response::HTTP_UNAUTHORIZED));
+            $event->setResponse(new JsonResponse(['message' => $this->traducteur->trans($message)], Response::HTTP_UNAUTHORIZED));
+
+            return;
+        }
+
+        if ($utilisateur->estEnLectureSeule() && !$requete->isMethodSafe() && !preg_match(self::ECRITURES_PERMISES_LECTURE_SEULE, $chemin)) {
+            $event->setResponse(new JsonResponse(
+                ['message' => $this->traducteur->trans('Ton compte est en lecture seule tant qu\'un adulte n\'a pas accepté ton rattachement.')],
+                Response::HTTP_FORBIDDEN,
+            ));
         }
     }
 }
