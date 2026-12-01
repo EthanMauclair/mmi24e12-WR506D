@@ -6,6 +6,7 @@ use App\Entity\Article;
 use App\Entity\Pret;
 use App\Entity\Utilisateur;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
+use Doctrine\ORM\QueryBuilder;
 use Doctrine\Persistence\ManagerRegistry;
 
 /**
@@ -42,35 +43,31 @@ class PretRepository extends ServiceEntityRepository
     }
 
     /**
-     * Prêts consentis par le membre : en cours (retour prévu le plus proche d'abord, sans date à la fin)
-     * et rendus (les plus récents d'abord).
-     *
-     * @return array{enCours: list<Pret>, rendus: list<Pret>}
+     * Prêts en cours (du plus ancien au plus récent, comme la maquette 22a) ou rendus (les plus récents d'abord).
      */
-    public function findDuPreteur(Utilisateur $preteur): array
+    public function requeteDuPreteur(Utilisateur $preteur, bool $historique): QueryBuilder
     {
-        $prets = $this->createQueryBuilder('p')
+        $requete = $this->createQueryBuilder('p')
             ->join('p.article', 'a')->addSelect('a')
             ->leftJoin('p.emprunteur', 'e')->addSelect('e')
             ->andWhere('p.preteur = :preteur')
-            ->setParameter('preteur', $preteur)
-            ->addSelect('CASE WHEN p.dateRetourPrevue IS NULL THEN 1 ELSE 0 END AS HIDDEN sansDate')
-            ->orderBy('sansDate', 'ASC')
-            ->addOrderBy('p.dateRetourPrevue', 'ASC')
-            ->addOrderBy('p.dateRetourReelle', 'DESC')
-            ->addOrderBy('p.id', 'DESC')
-            ->getQuery()
-            ->getResult();
+            ->setParameter('preteur', $preteur);
 
-        $enCours = array_values(array_filter($prets, static fn (Pret $pret) => $pret->estEnCours()));
-        $rendus = array_values(array_filter($prets, static fn (Pret $pret) => !$pret->estEnCours()));
-        usort($rendus, static fn (Pret $a, Pret $b) => $b->getDateRetourReelle() <=> $a->getDateRetourReelle() ?: $b->getId() <=> $a->getId());
-
-        return ['enCours' => $enCours, 'rendus' => $rendus];
+        return $historique
+            ? $requete->andWhere('p.dateRetourReelle IS NOT NULL')->orderBy('p.dateRetourReelle', 'DESC')->addOrderBy('p.id', 'DESC')
+            : $requete->andWhere('p.dateRetourReelle IS NULL')->orderBy('p.datePret', 'ASC')->addOrderBy('p.id', 'ASC');
     }
 
-    public function compterEnCours(Utilisateur $preteur): int
+    public function compterEnRetard(Utilisateur $preteur): int
     {
-        return $this->count(['preteur' => $preteur, 'dateRetourReelle' => null]);
+        return (int) $this->createQueryBuilder('p')
+            ->select('COUNT(p.id)')
+            ->andWhere('p.preteur = :preteur')
+            ->andWhere('p.dateRetourReelle IS NULL')
+            ->andWhere('p.dateRetourPrevue < :aujourdhui')
+            ->setParameter('preteur', $preteur)
+            ->setParameter('aujourdhui', new \DateTimeImmutable('today'))
+            ->getQuery()
+            ->getSingleScalarResult();
     }
 }
