@@ -29,8 +29,8 @@ const routes = [
   { path: '/invitation/:code', name: 'lienInvitation', component: vue('logement/LienInvitationView'), props: true, meta: app('logement') },
 
   // ---------------------------------------------------------------- Articles et scan
-  { path: '/scan', name: 'scan', component: vue('articles/ScanView'), meta: { onglet: 'scan' } },
-  { path: '/scan/code-barres', name: 'codeBarres', component: vue('articles/CodeBarresView'), meta: { onglet: 'scan' } },
+  { path: '/scan', name: 'scan', component: vue('articles/ScanView'), meta: app('scan') },
+  { path: '/scan/code-barres', name: 'codeBarres', component: vue('articles/CodeBarresView'), meta: app('scan') },
   { path: '/articles/nouveau', name: 'nouvelArticle', component: vue('articles/NouvelArticleView'), meta: app('scan') },
   { path: '/articles/:id', name: 'article', component: vue('articles/ArticleView'), props: true, meta: { ...app('logement'), public: true } },
   { path: '/articles/:id/modifier', name: 'modifierArticle', component: vue('articles/ModifierArticleView'), props: true, meta: app('logement') },
