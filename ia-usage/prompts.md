@@ -701,3 +701,19 @@ Réponse à la proposition de faire le suivi des prêts avant la place de march�
 - Deux ajouts à l'API pour les écrans : catégories présentes (filtre par catégorie) et identifiant des photos d'un article
 - Textes réécrits en français, anglais et portugais (mêmes clés dans les trois fichiers, vérifiées par un script) ; le caractère `@` échappé pour vue-i18n
 - Vérifié par le lint, le build et un parcours automatique des écrans dans Chrome à 390 et 1440 px (clés manquantes, erreurs JS, débordements)
+
+---
+
+## 2026-12-14 — Retour en arrière sur la création d'un logement
+
+- **Outil** : Claude Code (Claude Opus 5.5)
+- **Branche** : `fix/retour-en-tete`
+
+**Prompt :**
+
+> Quand je vais pour créer un logement, il n'y a pas de retour en arrière, ajoute en un
+
+**Résultat retenu :**
+- Cause : dans `EnTete`, la prop `retour` déclarait `String` avant `Boolean` ; Vue lisait alors l'attribut seul (`<EnTete retour />`) comme une chaîne vide, et la flèche n'était pas affichée
+- Ordre des types corrigé : le retour réapparaît sur quatre écrans (création d'un logement, invitation, page d'un look, conditions d'utilisation)
+- Vérifié dans Chrome à 390 et 1440 px : lien visible, le clic revient à la page précédente
