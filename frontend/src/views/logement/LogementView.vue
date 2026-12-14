@@ -142,32 +142,33 @@ onMounted(charger)
   <!-- Maquette 04 : aucun logement -->
   <div v-else-if="!logement" class="page vide">
     <h1 class="titre-page vide__titre">{{ t('logement.titre') }}</h1>
-    <div class="vide__illustration"><Illustration /></div>
     <RouterLink v-for="invitation in invitations.recues" :key="invitation.id" :to="{ name: 'invitation', params: { id: invitation.id } }" class="bandeau">
       <Icone nom="enveloppe" />{{ t('logement.invitationRecue', { pseudo: invitation.auteur?.pseudo, logement: invitation.logement.nom }) }}
     </RouterLink>
-    <template v-if="session.utilisateur.estMineur">
-      <div>
-        <h2 class="titre-section">{{ t('logement.mineurTitre') }}</h2>
-        <p class="texte-secondaire">{{ t('logement.mineurTexte') }}</p>
+    <!-- Mobile : illustration au-dessus ; ordinateur : texte à gauche, illustration à droite (maquette D04) -->
+    <div class="vide__contenu">
+      <div class="vide__illustration"><Illustration /></div>
+      <div v-if="session.utilisateur.estMineur" class="vide__corps">
+        <h2 class="vide__bienvenue">{{ t('logement.mineurTitre') }}</h2>
+        <p class="texte-secondaire vide__texte">{{ t('logement.mineurTexte') }}</p>
       </div>
-    </template>
-    <template v-else>
-      <div>
-        <h2 class="vide__bienvenue">{{ t('logement.bienvenue') }}</h2>
-        <p class="texte-secondaire vide__texte">{{ t('logement.bienvenueTexte') }}</p>
+      <div v-else class="vide__corps">
+        <div>
+          <h2 class="vide__bienvenue">{{ t('logement.bienvenue') }}</h2>
+          <p class="texte-secondaire vide__texte">{{ t('logement.bienvenueTexte') }}</p>
+        </div>
+        <ol class="etapes">
+          <li v-for="numero in 3" :key="numero">
+            <span class="etapes__numero">{{ numero }}</span>
+            <span>
+              <span class="etapes__titre">{{ t(`logement.etape${numero}`) }}</span>
+              <span class="texte-secondaire">{{ t(`logement.etape${numero}Texte`) }}</span>
+            </span>
+          </li>
+        </ol>
+        <RouterLink :to="{ name: 'logementCreer' }" class="bouton bouton--large vide__bouton">{{ t('logement.creerPremier') }}</RouterLink>
       </div>
-      <ol class="etapes">
-        <li v-for="numero in 3" :key="numero">
-          <span class="etapes__numero">{{ numero }}</span>
-          <span>
-            <span class="etapes__titre">{{ t(`logement.etape${numero}`) }}</span>
-            <span class="texte-secondaire">{{ t(`logement.etape${numero}Texte`) }}</span>
-          </span>
-        </li>
-      </ol>
-      <RouterLink :to="{ name: 'logementCreer' }" class="bouton bouton--large vide__bouton">{{ t('logement.creerPremier') }}</RouterLink>
-    </template>
+    </div>
   </div>
 
   <!-- Maquette 07 : vue principale -->
@@ -312,6 +313,13 @@ onMounted(charger)
 
 .vide {
   padding-top: 24px;
+  gap: 16px;
+}
+
+.vide__contenu,
+.vide__corps {
+  display: flex;
+  flex-direction: column;
   gap: 16px;
 }
 
@@ -494,11 +502,35 @@ onMounted(charger)
 
 @media (min-width: 1024px) {
   .vide {
-    max-width: 640px;
+    max-width: 1120px;
   }
 
   .vide__titre {
     font-size: 34px;
+  }
+
+  .vide__corps {
+    gap: 20px;
+  }
+
+  .vide__illustration {
+    padding: 40px;
+    border-radius: 24px;
+  }
+
+  .vide__bienvenue {
+    font-size: 28px;
+  }
+
+  .vide__texte {
+    max-width: 520px;
+    font-size: 18px;
+    line-height: 1.55;
+  }
+
+  .vide__bouton {
+    width: 320px;
+    max-width: 100%;
   }
 
   .logement__entete {
@@ -515,6 +547,25 @@ onMounted(charger)
     grid-template-columns: repeat(auto-fit, minmax(min(320px, 100%), 1fr));
     gap: 20px;
     align-items: start;
+  }
+}
+
+/* Assez de place pour deux colonnes : texte à gauche, illustration à droite (maquette D04) */
+@media (min-width: 1280px) {
+  .vide__contenu {
+    flex-direction: row;
+    align-items: center;
+    gap: 40px;
+  }
+
+  .vide__corps,
+  .vide__illustration {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+
+  .vide__illustration {
+    order: 1;
   }
 }
 </style>
