@@ -11,6 +11,7 @@ use App\Enum\ActionJournal;
 use App\Enum\DomaineJournal;
 use App\Enum\StatutLook;
 use App\Enum\TypeNotification;
+use App\Enum\TypeVue;
 use App\Repository\ArticleRepository;
 use App\Repository\LikeLookRepository;
 use App\Repository\LookRepository;
@@ -22,6 +23,7 @@ use App\Service\Meteo\Meteo;
 use App\Service\Meteo\MeteoIndisponibleException;
 use App\Service\Meteo\ServiceMeteo;
 use App\Service\Notifieur;
+use App\Service\Statistiques\CompteurVues;
 use App\Service\Traduction\Referentiels;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\HttpFoundation\JsonResponse;
@@ -127,11 +129,13 @@ final class LookController extends ApiController
     }
 
     #[Route('/looks/{id}', name: 'api_look', requirements: ['id' => '\d+'], methods: ['GET'])]
-    public function voir(int $id): JsonResponse
+    public function voir(int $id, CompteurVues $vues): JsonResponse
     {
         $visiteur = $this->moiOuVisiteur();
+        $look = $this->visible($id, $visiteur);
+        $vues->enregistrer($visiteur, $look->getCreateur(), TypeVue::LOOK, $look->getId());
 
-        return $this->json($this->presenter($this->visible($id, $visiteur), $visiteur));
+        return $this->json($this->presenter($look, $visiteur));
     }
 
     /**

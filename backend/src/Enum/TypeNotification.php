@@ -15,6 +15,7 @@ enum TypeNotification: string
     case RESERVATION = 'RESERVATION';
     case RESERVATION_ANNULEE = 'RESERVATION_ANNULEE';
     case VENTE_CONCLUE = 'VENTE_CONCLUE';
+    case EVALUATION_RECUE = 'EVALUATION_RECUE';
     case NOUVEAU_MESSAGE = 'NOUVEAU_MESSAGE';
     case LOOK_BROUILLON = 'LOOK_BROUILLON';
     case CONTENU_SUPPRIME = 'CONTENU_SUPPRIME';
@@ -36,6 +37,7 @@ enum TypeNotification: string
             self::RESERVATION          => 'Réservation',
             self::RESERVATION_ANNULEE  => 'Réservation annulée',
             self::VENTE_CONCLUE        => 'Vente conclue',
+            self::EVALUATION_RECUE     => 'Évaluation reçue',
             self::NOUVEAU_MESSAGE      => 'Nouveau message',
             self::LOOK_BROUILLON       => 'Look repassé en brouillon',
             self::CONTENU_SUPPRIME     => 'Contenu supprimé',

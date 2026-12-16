@@ -4,6 +4,7 @@ namespace App\Repository;
 
 use App\Entity\Annonce;
 use App\Entity\Article;
+use App\Entity\FavoriAnnonce;
 use App\Entity\Utilisateur;
 use App\Enum\StatutAnnonce;
 use App\Enum\StatutCompte;
@@ -105,6 +106,24 @@ class AnnonceRepository extends ServiceEntityRepository
             ->setParameter('statuts', $historique ? [StatutAnnonce::VENDUE] : self::ACTIVES)
             ->orderBy($historique ? 'an.vendueAt' : 'an.createdAt', 'DESC')
             ->addOrderBy('an.id', 'DESC');
+    }
+
+    /**
+     * Annonces gardées en favori, encore disponibles, la dernière ajoutée d'abord.
+     */
+    public function requeteMesFavoris(Utilisateur $membre): QueryBuilder
+    {
+        return $this->createQueryBuilder('an')
+            ->join('an.article', 'a')->addSelect('a')
+            ->join('a.proprietaire', 'v')->addSelect('v')
+            ->join(FavoriAnnonce::class, 'f', 'WITH', 'f.annonce = an AND f.utilisateur = :membre')
+            ->andWhere('an.statut IN (:actives)')
+            ->andWhere('v.statut = :actif')
+            ->setParameter('membre', $membre)
+            ->setParameter('actives', self::ACTIVES)
+            ->setParameter('actif', StatutCompte::ACTIF)
+            ->orderBy('f.createdAt', 'DESC')
+            ->addOrderBy('f.id', 'DESC');
     }
 
     /**

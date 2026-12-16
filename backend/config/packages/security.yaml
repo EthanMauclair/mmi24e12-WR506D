@@ -40,7 +40,7 @@ security:
         - { path: ^/api/(health|connexion|inscription|mot-de-passe/(oubli|reinitialisation))$, roles: PUBLIC_ACCESS }
         # Ce qu'un visiteur sans compte peut consulter (contrat d'API) ; les contrôleurs décident ensuite
         # au cas par cas, avec le service Acces (404 pour ce qu'il ne doit pas voir)
-        - { path: ^/api/(categories|annonces(/\d+)?|profils(/[^/]+(/(en-vente|collection|looks))?)?|(looks|articles)/\d+(/commentaires)?)$, methods: [GET], roles: PUBLIC_ACCESS }
+        - { path: ^/api/(categories|annonces(/\d+)?|profils(/[^/]+(/(en-vente|collection|looks|evaluations))?)?|(looks|articles)/\d+(/commentaires)?)$, methods: [GET], roles: PUBLIC_ACCESS }
         - { path: ^/api/, roles: ROLE_USER }
 
 when@test:

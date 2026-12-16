@@ -10,6 +10,7 @@ use App\Entity\Conversation;
 use App\Entity\DetailLivre;
 use App\Entity\DetailVetement;
 use App\Entity\DetailVinyle;
+use App\Entity\Evaluation;
 use App\Entity\Logement;
 use App\Entity\Look;
 use App\Entity\Message;
@@ -21,7 +22,11 @@ use App\Entity\TypePiece;
 use App\Entity\TypeStockage;
 use App\Entity\Utilisateur;
 use App\Enum\FamilleCategorie;
+use App\Enum\StatutAnnonce;
+use App\Repository\EvaluationRepository;
+use App\Repository\FavoriAnnonceRepository;
 use App\Service\Acces;
+use App\Service\Statistiques\CompteurVues;
 use App\Service\Traduction\Referentiels;
 use Doctrine\ORM\EntityManagerInterface;
 
@@ -40,6 +45,9 @@ final class Presentateur
         private readonly EntityManagerInterface $em,
         private readonly Referentiels $referentiels,
         private readonly Acces $acces,
+        private readonly FavoriAnnonceRepository $favoris,
+        private readonly EvaluationRepository $evaluations,
+        private readonly CompteurVues $vues,
     ) {
     }
 
@@ -350,6 +358,8 @@ final class Presentateur
         foreach ($this->articles(array_map(static fn (Annonce $a) => $a->getArticle(), $annonces)) as $resume) {
             $articles[$resume['id']] = array_diff_key($resume, ['proprietaire' => true, 'estPrive' => true]);
         }
+        $favoris = $this->favoris->compteurs($annonces, $visiteur);
+        $evaluations = $this->evaluations->parAnnonce($annonces);
 
         return array_map(fn (Annonce $annonce) => [
             'id' => $annonce->getId(),
@@ -364,6 +374,11 @@ final class Presentateur
             'acheteur' => null !== $annonce->getAcheteur() && \in_array($visiteur, [$annonce->getVendeur(), $annonce->getAcheteur()], true)
                 ? $this->membre($annonce->getAcheteur()) : null,
             'estAMoi' => $visiteur === $annonce->getVendeur(),
+            'nbFavoris' => $favoris[$annonce->getId()]['nombre'] ?? 0,
+            'favori' => $favoris[$annonce->getId()]['favori'] ?? false,
+            'evaluation' => isset($evaluations[$annonce->getId()]) ? $this->evaluation($evaluations[$annonce->getId()], $visiteur) : null,
+            'peutEvaluer' => null !== $visiteur && $visiteur === $annonce->getAcheteur()
+                && StatutAnnonce::VENDUE === $annonce->getStatut() && !isset($evaluations[$annonce->getId()]),
             'article' => $articles[$annonce->getArticle()->getId()],
         ], $annonces);
     }
@@ -382,9 +397,28 @@ final class Presentateur
             'categorie' => $this->categorie($article->getCategorie()),
             'details' => array_diff_key($this->detailsArticle($article), ['isbn' => true, 'ean' => true]),
             'photos' => array_map(static fn ($photo) => $photo->getChemin(), $article->getPhotos()->getValues()),
+            'evaluationsVendeur' => $this->evaluations->resume($annonce->getVendeur()),
+            // Le nombre de vues n'intéresse que le vendeur
+            'nbVues' => $visiteur === $annonce->getVendeur() ? $this->vues->deLAnnonce((int) $annonce->getId()) : null,
             'refusReservation' => $this->acces->refusReservation($visiteur, $annonce),
             'peutAnnuler' => null !== $visiteur && null !== $annonce->getAcheteur() && \in_array($visiteur, [$annonce->getVendeur(), $annonce->getAcheteur()], true)
                 && 'RESERVEE' === $annonce->getStatut()->value,
+        ];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    public function evaluation(Evaluation $evaluation, ?Utilisateur $visiteur): array
+    {
+        return [
+            'id' => $evaluation->getId(),
+            'note' => $evaluation->getNote(),
+            'commentaire' => $evaluation->getCommentaire(),
+            'auteur' => $this->membre($evaluation->getAuteur()),
+            'article' => $evaluation->getAnnonce()?->getArticle()?->getTitre(),
+            'createdAt' => $evaluation->getCreatedAt()->format(\DATE_ATOM),
+            'peutSupprimer' => null !== $visiteur && ($visiteur === $evaluation->getAuteur() || $visiteur->estAdmin()),
         ];
     }
 
