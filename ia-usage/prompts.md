@@ -717,3 +717,19 @@ Réponse à la proposition de faire le suivi des prêts avant la place de march�
 - Contenu limité à 1120 px au lieu de 640 px, comme sur la maquette ordinateur D04
 - À partir de 1280 px : texte, étapes et bouton à gauche, illustration à droite ; en dessous, illustration au-dessus du texte, comme sur mobile
 - Vérifié dans Chrome à 390, 1024, 1280 et 1440 px (aucun débordement)
+
+---
+
+## 2026-12-14 — Retour en arrière sur la création d'un logement
+
+- **Outil** : Claude Code (Claude Opus 5.5)
+- **Branche** : `fix/retour-en-tete`
+
+**Prompt :**
+
+> Quand je vais pour créer un logement, il n'y a pas de retour en arrière, ajoute en un
+
+**Résultat retenu :**
+- Cause : dans `EnTete`, la prop `retour` déclarait `String` avant `Boolean` ; Vue lisait alors l'attribut seul (`<EnTete retour />`) comme une chaîne vide, et la flèche n'était pas affichée
+- Ordre des types corrigé : le retour réapparaît sur quatre écrans (création d'un logement, invitation, page d'un look, conditions d'utilisation)
+- Vérifié dans Chrome à 390 et 1440 px : lien visible, le clic revient à la page précédente

@@ -12,8 +12,9 @@ const props = defineProps({
   titre: { type: String, required: true },
   surtitre: { type: String, default: null },
   sousTitre: { type: String, default: null },
-  // Route de retour ; true pour revenir à la page précédente
-  retour: { type: [Object, String, Boolean], default: null },
+  // Route de retour ; true (ou l'attribut seul : <EnTete retour />) pour revenir à la page précédente.
+  // Boolean doit rester avant String, sinon Vue lit l'attribut seul comme une chaîne vide.
+  retour: { type: [Boolean, Object, String], default: null },
 })
 
 const { t } = useI18n()
