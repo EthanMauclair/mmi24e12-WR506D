@@ -51,4 +51,12 @@ class LikeLook
     {
         return $this->createdAt;
     }
+
+    /** Réservé aux fixtures de démonstration */
+    public function setCreatedAt(\DateTimeImmutable $createdAt): static
+    {
+        $this->createdAt = $createdAt;
+
+        return $this;
+    }
 }
