@@ -2,17 +2,21 @@
 import { onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import EtatVide from '@/components/EtatVide.vue'
+import Icone from '@/components/Icone.vue'
 import Pagination from '@/components/Pagination.vue'
 import EnTete from '@/components/cadre/EnTete.vue'
 import CarteAnnonce from '@/components/marche/CarteAnnonce.vue'
+import Etoiles from '@/components/marche/Etoiles.vue'
+import Evaluer from '@/components/marche/Evaluer.vue'
 import { useEnvoi } from '@/composables/envoi'
 import { api } from '@/services/api'
 import { formatDate } from '@/utils/dates'
 
-// Maquette 20 : mes réservations en cours, puis mes achats
+// Maquette 20 : mes réservations en cours, puis mes achats, que l'on peut évaluer
 const { t } = useI18n()
 const { enCours, erreur, envoyer } = useEnvoi()
 const page = ref(null)
+const aEvaluer = ref(null)
 
 async function charger(numero = 1) {
   page.value = await api(`/moi/achats?page=${numero}`)
@@ -23,6 +27,11 @@ async function annuler(annonce) {
     await api(`/annonces/${annonce.id}/reservation`, { methode: 'DELETE' })
     await charger(page.value.page)
   })
+}
+
+async function evaluee() {
+  aEvaluer.value = null
+  await charger(page.value.page)
 }
 
 const date = (iso) => formatDate(new Date(iso), { day: 'numeric', month: 'short' })
@@ -42,10 +51,13 @@ onMounted(charger)
       <div v-else class="pile">
         <CarteAnnonce v-for="annonce in page.elements" :key="annonce.id" :annonce="annonce" :badge="annonce.statut === 'VENDUE' ? 'ACHETE' : 'RESERVEE'" :detail="detail(annonce)">
           <button v-if="annonce.statut === 'RESERVEE'" type="button" class="bouton bouton--contour" :disabled="enCours" @click="annuler(annonce)">{{ t('ventes.annulerReservation') }}</button>
+          <button v-else-if="annonce.peutEvaluer" type="button" class="bouton bouton--contour" @click="aEvaluer = annonce"><Icone nom="etoile" :taille="20" />{{ t('evaluations.evaluer') }}</button>
+          <p v-else-if="annonce.evaluation" class="ligne texte-petit">{{ t('evaluations.maNote') }} <Etoiles :note="annonce.evaluation.note" /></p>
         </CarteAnnonce>
       </div>
       <Pagination v-if="page" :page="page" @changer="charger" />
     </div>
+    <Evaluer v-if="aEvaluer" ouverte :annonce="aEvaluer" @fermer="aEvaluer = null" @evaluee="evaluee" />
   </div>
 </template>
 

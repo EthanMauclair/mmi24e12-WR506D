@@ -180,11 +180,26 @@
   "conditions": {
     "titre": "Terms of use",
     "sections": [
-      { "titre": "Penderie", "texte": "Penderie helps you keep track of what you own, put looks together, and lend and sell your items between members. The app handles no payments: buyers and sellers arrange it between themselves." },
-      { "titre": "Your account", "texte": "You are responsible for what you publish. Under-18s must be linked to an adult, who accepts the request; they can neither sell nor reserve listings." },
-      { "titre": "What others see", "texte": "An account is public by default; a private account is only seen by the followers it accepts. A private item is only visible to the members of its home. Where your items are stored is never shown outside your home." },
-      { "titre": "Reports and moderation", "texte": "Any member can report a profile, a look, a listing or a comment. When handling a report, an administrator may view the content of the account concerned, including its market conversations; each viewing is recorded in the administrator's log. They can delete content, block or ban an account." },
-      { "titre": "Your data", "texte": "You can delete your account at any time from the settings: your profile, items, looks, listings and loans are then erased." }
+      {
+        "titre": "Penderie",
+        "texte": "Penderie helps you keep track of what you own, put looks together, and lend and sell your items between members. The app handles no payments: buyers and sellers arrange it between themselves."
+      },
+      {
+        "titre": "Your account",
+        "texte": "You are responsible for what you publish. Under-18s must be linked to an adult, who accepts the request; they can neither sell nor reserve listings."
+      },
+      {
+        "titre": "What others see",
+        "texte": "An account is public by default; a private account is only seen by the followers it accepts. A private item is only visible to the members of its home. Where your items are stored is never shown outside your home."
+      },
+      {
+        "titre": "Reports and moderation",
+        "texte": "Any member can report a profile, a look, a listing or a comment. When handling a report, an administrator may view the content of the account concerned, including its market conversations; each viewing is recorded in the administrator's log. They can delete content, block or ban an account."
+      },
+      {
+        "titre": "Your data",
+        "texte": "You can delete your account at any time from the settings: your profile, items, looks, listings and loans are then erased."
+      }
     ]
   },
   "rattachement": {
@@ -377,9 +392,21 @@
     "appartientA": "Belongs to",
     "choisirCategorie": "Choose a category",
     "confirmer": {
-      "rendre": { "bouton": "Mark as returned", "texte": "“{titre}” will reappear where it's stored.", "titre": "Item returned?" },
-      "retirer": { "bouton": "Take off sale", "texte": "The listing for “{titre}” will be removed from the market and the item will go back to its place.", "titre": "Take off sale?" },
-      "supprimer": { "bouton": "Delete permanently", "texte": "“{titre}”, its photos and its comments will be permanently deleted.", "titre": "Delete this item?" }
+      "rendre": {
+        "bouton": "Mark as returned",
+        "texte": "“{titre}” will reappear where it's stored.",
+        "titre": "Item returned?"
+      },
+      "retirer": {
+        "bouton": "Take off sale",
+        "texte": "The listing for “{titre}” will be removed from the market and the item will go back to its place.",
+        "titre": "Take off sale?"
+      },
+      "supprimer": {
+        "bouton": "Delete permanently",
+        "texte": "“{titre}”, its photos and its comments will be permanently deleted.",
+        "titre": "Delete this item?"
+      }
     },
     "dansCollection": "Visible in your Collection.",
     "deplacer": "Move",
@@ -579,6 +606,7 @@
       "CONTENU_SUPPRIME": "An administrator deleted your content {titre}.",
       "DEMANDE_ABONNEMENT": "{acteur} asks to follow you.",
       "DEMANDE_LOGEMENT": "{acteur} asks to join the home {logement}.",
+      "EVALUATION_RECUE": "{acteur} gave you {note}/5 for {titre}.",
       "INVITATION_LOGEMENT": "{acteur} invites you to join the home {logement}.",
       "LOOK_BROUILLON": "Your look {titre} went back to draft: {article} is no longer available.",
       "NOUVEAU_MESSAGE": "{acteur} wrote to you about {titre}.",
@@ -591,18 +619,55 @@
       "VENTE_CONCLUE": "{acteur} completed the sale of {titre}."
     }
   },
+  "statistiques": {
+    "comparaison": "Each change is compared with the previous {n} days.",
+    "courbeAide": "{titre}: use the left and right arrows to read each point",
+    "date": "Date",
+    "depuisPrecedente": "compared with the previous period",
+    "jours": "{n} days",
+    "mois": "Month",
+    "periode": "Period",
+    "stable": "No change",
+    "voirChiffres": "See the figures"
+  },
   "tableauDeBord": {
     "abonnes": "Followers",
-    "articles": "Items",
-    "aucunArticle": "No items yet.",
-    "ceMois": "+{n} this month",
-    "dansCollection": "in your Collection",
-    "depuisDebut": "since the start",
-    "looksPublies": "Published looks",
-    "parCategorie": "Items by category",
-    "surLooks": "out of {n} looks",
+    "achats": "My purchases",
+    "acheteurs": "{n} interested buyer | {n} interested buyers",
+    "articlesVendus": "Items sold",
+    "aucunAbonne": "No new followers over the period.",
+    "aucunLook": "No looks viewed or liked over the period.",
+    "aucuneAnnonce": "No current listings.",
+    "aucuneVente": "No sales over the last 12 months.",
+    "audience": "My audience",
+    "boutique": "My shop",
+    "comptesTouches": "Accounts reached",
+    "comptesTouchesAide": "members who saw your profile, looks or listings",
+    "courbeAbonnes": "New followers",
+    "courbeVentes": "Sales over the last 12 months",
+    "depense": "{montant} spent",
+    "enLigne": "Online",
+    "engagement": "Engagement rate",
+    "engagementAide": "interactions for {n} view of your looks | interactions for {n} views of your looks",
+    "evaluations": "Average rating",
+    "favorisRecus": "Favourites received",
+    "interactions": "Interactions",
+    "interesses": "Interested buyers",
+    "interessesAide": "conversations started on your listings",
+    "jaime": "{n} likes",
+    "meilleursLooks": "My best looks",
+    "mesAnnonces": "My listings",
+    "montantVentes": "Sales amount",
+    "noteVues": "A view counts one member, once a day. Your own visits don't count.",
+    "nouveaux": "{n} new over the period | {n} new over the period",
+    "parAnnonce": "My current listings",
+    "points": "{n} pts",
+    "reservees": "Reserved",
     "titre": "My dashboard",
-    "ventes": "Sales"
+    "vendues": "Sold",
+    "vues": "{n} view | {n} views",
+    "vuesAnnonces": "Listing views",
+    "vuesProfil": "Profile views"
   },
   "marche": {
     "aucune": "No listings yet",
@@ -653,6 +718,30 @@
     "aucun": "No purchases yet",
     "aucunTexte": "The listings you reserve appear here.",
     "reserve": "Seller: {'@'}{pseudo} · reserved on {date}"
+  },
+  "favoris": {
+    "aucun": "No favourites yet",
+    "aucunTexte": "Tap the heart on a listing to find it here.",
+    "nombre": "Favourite | {n} favourite | {n} favourites",
+    "retirer": "Remove from favourites",
+    "titre": "My favourites"
+  },
+  "evaluations": {
+    "aucune": "No reviews",
+    "aucuneTexte": "Buyers can review the seller once a sale is complete.",
+    "commentaire": "Your comment",
+    "evaluer": "Review the seller",
+    "evaluerTitre": "Review {'@'}{pseudo}",
+    "exemple": "Item as described, pleasant exchange…",
+    "maNote": "Your review",
+    "nombre": "{n} review | {n} reviews",
+    "note": "Your rating",
+    "public": "Your rating and comment will be visible to everyone.",
+    "publier": "Publish my review",
+    "supprimerTexte": "It will no longer count towards the seller's rating.",
+    "supprimerTitre": "Delete this review?",
+    "sur5": "{note} out of 5",
+    "titre": "Reviews of {'@'}{pseudo}"
   },
   "conversations": {
     "aucune": "No conversations",
@@ -738,13 +827,51 @@
   },
   "admin": {
     "accueil": {
+      "aSurveiller": "To watch",
+      "aSurveillerAide": "The most reported accounts, excluding dismissed reports.",
+      "aTraiter": "To handle",
+      "actifs": "Active over 7 days",
+      "actifs30": "{n} over 30 days",
+      "adultes": "Adults",
+      "ages": "Age",
+      "annonces": "Listings",
       "articles": "Items",
+      "auTotal": "{n} in total",
+      "aucuneInscription": "No sign-ups over the period.",
+      "commentaires": "Comments",
       "comptes": "Accounts",
+      "comptesBannis": "Accounts banned",
+      "comptesBloques": "Accounts blocked",
+      "comptesSupprimes": "Accounts deleted",
+      "contenus": "Content",
+      "contenusAide": "What was added during the period.",
+      "contenusSupprimes": "Content deleted",
+      "courbeInscriptions": "Sign-ups",
+      "delai": "Handling time",
       "gererComptes": "Manage accounts",
+      "heures": "{n} h",
+      "inscrits": "Registered",
+      "joursDelai": "{n} d",
       "looks": "Looks",
-      "semaine": "+{n} this week",
+      "membres": "Members",
+      "messages": "Messages",
+      "mineurs": "Minors",
+      "moderation": "Moderation",
+      "montant": "Amount traded",
+      "nouveauxInscrits": "New sign-ups",
+      "ouverts": "{n} pending",
+      "parMotif": "Reports received by reason",
+      "parType": "Reports received by type",
+      "personneASurveiller": "No reported accounts.",
+      "recus": "Reports received",
       "signalements": "{n} report awaits a decision | {n} reports await a decision",
+      "statuts": {
+        "ACTIF": "Active",
+        "BANNI": "Banned",
+        "BLOQUE": "Blocked"
+      },
       "titre": "Overall dashboard",
+      "traites": "Reports handled",
       "ventes": "Sales",
       "voirJournal": "See the action log"
     },
@@ -771,10 +898,26 @@
       "bannir": "Ban",
       "bloquer": "Block",
       "confirmer": {
-        "bannir": { "bouton": "Ban the account", "texte": "The account will no longer be able to log in or be created again with the same email address. The action will be recorded in the log.", "titre": "Ban {'@'}{pseudo}?" },
-        "bloquer": { "bouton": "Block the account", "texte": "The account will no longer be able to log in. You can unblock it later. The action will be recorded in the log.", "titre": "Block {'@'}{pseudo}?" },
-        "debloquer": { "bouton": "Unblock the account", "texte": "The account will be able to log in again. The action will be recorded in the log.", "titre": "Unblock {'@'}{pseudo}?" },
-        "supprimer": { "bouton": "Delete the account", "texte": "The account and all its data (items, looks, listings) will be permanently erased. The action will be recorded in the log.", "titre": "Delete {'@'}{pseudo}?" }
+        "bannir": {
+          "bouton": "Ban the account",
+          "texte": "The account will no longer be able to log in or be created again with the same email address. The action will be recorded in the log.",
+          "titre": "Ban {'@'}{pseudo}?"
+        },
+        "bloquer": {
+          "bouton": "Block the account",
+          "texte": "The account will no longer be able to log in. You can unblock it later. The action will be recorded in the log.",
+          "titre": "Block {'@'}{pseudo}?"
+        },
+        "debloquer": {
+          "bouton": "Unblock the account",
+          "texte": "The account will be able to log in again. The action will be recorded in the log.",
+          "titre": "Unblock {'@'}{pseudo}?"
+        },
+        "supprimer": {
+          "bouton": "Delete the account",
+          "texte": "The account and all its data (items, looks, listings) will be permanently erased. The action will be recorded in the log.",
+          "titre": "Delete {'@'}{pseudo}?"
+        }
       },
       "debloquer": "Unblock",
       "inscritLe": "Joined on {date}",

@@ -180,11 +180,26 @@
   "conditions": {
     "titre": "Termos de utilização",
     "sections": [
-      { "titre": "Penderie", "texte": "O Penderie ajuda-te a saber o que tens, a criar looks e a emprestar ou vender os teus artigos entre membros. A aplicação não processa pagamentos: compradores e vendedores combinam entre si." },
-      { "titre": "A tua conta", "texte": "És responsável pelo que publicas. Os menores de 18 anos têm de estar associados a um adulto, que aceita o pedido; não podem vender nem reservar anúncios." },
-      { "titre": "O que os outros veem", "texte": "Uma conta é pública por predefinição; uma conta privada só é vista pelos seguidores que aceita. Um artigo privado só é visível para os membros da sua casa. O local onde os teus artigos estão arrumados nunca é mostrado fora da tua casa." },
-      { "titre": "Denúncias e moderação", "texte": "Qualquer membro pode denunciar um perfil, um look, um anúncio ou um comentário. Ao tratar uma denúncia, um administrador pode consultar o conteúdo da conta em causa, incluindo as suas conversas do mercado; cada consulta fica registada no registo do administrador. Pode eliminar conteúdos, bloquear ou banir uma conta." },
-      { "titre": "Os teus dados", "texte": "Podes eliminar a tua conta a qualquer momento nas definições: o teu perfil, artigos, looks, anúncios e empréstimos são então apagados." }
+      {
+        "titre": "Penderie",
+        "texte": "O Penderie ajuda-te a saber o que tens, a criar looks e a emprestar ou vender os teus artigos entre membros. A aplicação não processa pagamentos: compradores e vendedores combinam entre si."
+      },
+      {
+        "titre": "A tua conta",
+        "texte": "És responsável pelo que publicas. Os menores de 18 anos têm de estar associados a um adulto, que aceita o pedido; não podem vender nem reservar anúncios."
+      },
+      {
+        "titre": "O que os outros veem",
+        "texte": "Uma conta é pública por predefinição; uma conta privada só é vista pelos seguidores que aceita. Um artigo privado só é visível para os membros da sua casa. O local onde os teus artigos estão arrumados nunca é mostrado fora da tua casa."
+      },
+      {
+        "titre": "Denúncias e moderação",
+        "texte": "Qualquer membro pode denunciar um perfil, um look, um anúncio ou um comentário. Ao tratar uma denúncia, um administrador pode consultar o conteúdo da conta em causa, incluindo as suas conversas do mercado; cada consulta fica registada no registo do administrador. Pode eliminar conteúdos, bloquear ou banir uma conta."
+      },
+      {
+        "titre": "Os teus dados",
+        "texte": "Podes eliminar a tua conta a qualquer momento nas definições: o teu perfil, artigos, looks, anúncios e empréstimos são então apagados."
+      }
     ]
   },
   "rattachement": {
@@ -377,9 +392,21 @@
     "appartientA": "Pertence a",
     "choisirCategorie": "Escolhe uma categoria",
     "confirmer": {
-      "rendre": { "bouton": "Marcar como devolvido", "texte": "“{titre}” volta a aparecer onde está arrumado.", "titre": "Artigo devolvido?" },
-      "retirer": { "bouton": "Retirar da venda", "texte": "O anúncio de “{titre}” será retirado do mercado e o artigo volta ao seu lugar.", "titre": "Retirar da venda?" },
-      "supprimer": { "bouton": "Eliminar definitivamente", "texte": "“{titre}”, as suas fotos e os seus comentários serão eliminados definitivamente.", "titre": "Eliminar este artigo?" }
+      "rendre": {
+        "bouton": "Marcar como devolvido",
+        "texte": "“{titre}” volta a aparecer onde está arrumado.",
+        "titre": "Artigo devolvido?"
+      },
+      "retirer": {
+        "bouton": "Retirar da venda",
+        "texte": "O anúncio de “{titre}” será retirado do mercado e o artigo volta ao seu lugar.",
+        "titre": "Retirar da venda?"
+      },
+      "supprimer": {
+        "bouton": "Eliminar definitivamente",
+        "texte": "“{titre}”, as suas fotos e os seus comentários serão eliminados definitivamente.",
+        "titre": "Eliminar este artigo?"
+      }
     },
     "dansCollection": "Visível na tua Coleção.",
     "deplacer": "Mover",
@@ -579,6 +606,7 @@
       "CONTENU_SUPPRIME": "Um administrador eliminou o teu conteúdo {titre}.",
       "DEMANDE_ABONNEMENT": "{acteur} pede para te seguir.",
       "DEMANDE_LOGEMENT": "{acteur} pede para se juntar à casa {logement}.",
+      "EVALUATION_RECUE": "{acteur} deu-te a nota de {note}/5 por {titre}.",
       "INVITATION_LOGEMENT": "{acteur} convida-te para te juntares à casa {logement}.",
       "LOOK_BROUILLON": "O teu look {titre} voltou a rascunho: {article} já não está disponível.",
       "NOUVEAU_MESSAGE": "{acteur} escreveu-te sobre {titre}.",
@@ -591,18 +619,55 @@
       "VENTE_CONCLUE": "{acteur} concluiu a venda de {titre}."
     }
   },
+  "statistiques": {
+    "comparaison": "Cada evolução é comparada com os {n} dias anteriores.",
+    "courbeAide": "{titre}: setas esquerda e direita para ler cada ponto",
+    "date": "Data",
+    "depuisPrecedente": "em relação ao período anterior",
+    "jours": "{n} dias",
+    "mois": "Mês",
+    "periode": "Período",
+    "stable": "Estável",
+    "voirChiffres": "Ver os números"
+  },
   "tableauDeBord": {
     "abonnes": "Seguidores",
-    "articles": "Artigos",
-    "aucunArticle": "Ainda sem artigos.",
-    "ceMois": "+{n} este mês",
-    "dansCollection": "na tua Coleção",
-    "depuisDebut": "desde o início",
-    "looksPublies": "Looks publicados",
-    "parCategorie": "Artigos por categoria",
-    "surLooks": "de {n} looks",
+    "achats": "As minhas compras",
+    "acheteurs": "{n} comprador interessado | {n} compradores interessados",
+    "articlesVendus": "Artigos vendidos",
+    "aucunAbonne": "Nenhum novo seguidor no período.",
+    "aucunLook": "Nenhum look visto ou com gostos no período.",
+    "aucuneAnnonce": "Nenhum anúncio atual.",
+    "aucuneVente": "Nenhuma venda nos últimos 12 meses.",
+    "audience": "A minha audiência",
+    "boutique": "A minha loja",
+    "comptesTouches": "Contas alcançadas",
+    "comptesTouchesAide": "membros que viram o teu perfil, looks ou anúncios",
+    "courbeAbonnes": "Novos seguidores",
+    "courbeVentes": "Vendas dos últimos 12 meses",
+    "depense": "{montant} gastos",
+    "enLigne": "Online",
+    "engagement": "Taxa de envolvimento",
+    "engagementAide": "interações para {n} visualização dos teus looks | interações para {n} visualizações dos teus looks",
+    "evaluations": "Nota média",
+    "favorisRecus": "Favoritos recebidos",
+    "interactions": "Interações",
+    "interesses": "Compradores interessados",
+    "interessesAide": "conversas abertas sobre os teus anúncios",
+    "jaime": "{n} gostos",
+    "meilleursLooks": "Os meus melhores looks",
+    "mesAnnonces": "Os meus anúncios",
+    "montantVentes": "Valor das vendas",
+    "noteVues": "Uma visualização conta um membro, uma vez por dia. As tuas próprias visitas não contam.",
+    "nouveaux": "{n} novo no período | {n} novos no período",
+    "parAnnonce": "Os meus anúncios atuais",
+    "points": "{n} p.p.",
+    "reservees": "Reservados",
     "titre": "O meu painel",
-    "ventes": "Vendas"
+    "vendues": "Vendidos",
+    "vues": "{n} visualização | {n} visualizações",
+    "vuesAnnonces": "Visualizações dos anúncios",
+    "vuesProfil": "Visualizações do perfil"
   },
   "marche": {
     "aucune": "Ainda não há anúncios",
@@ -653,6 +718,30 @@
     "aucun": "Ainda sem compras",
     "aucunTexte": "Os anúncios que reservas aparecem aqui.",
     "reserve": "Vendedor: {'@'}{pseudo} · reservado a {date}"
+  },
+  "favoris": {
+    "aucun": "Ainda sem favoritos",
+    "aucunTexte": "Toca no coração de um anúncio para o encontrares aqui.",
+    "nombre": "Favorito | {n} favorito | {n} favoritos",
+    "retirer": "Remover dos favoritos",
+    "titre": "Os meus favoritos"
+  },
+  "evaluations": {
+    "aucune": "Sem avaliações",
+    "aucuneTexte": "Os compradores podem avaliar o vendedor depois de uma venda concluída.",
+    "commentaire": "O teu comentário",
+    "evaluer": "Avaliar o vendedor",
+    "evaluerTitre": "Avaliar {'@'}{pseudo}",
+    "exemple": "Artigo conforme, troca agradável…",
+    "maNote": "A tua avaliação",
+    "nombre": "{n} avaliação | {n} avaliações",
+    "note": "A tua nota",
+    "public": "A tua nota e o teu comentário serão visíveis para todos.",
+    "publier": "Publicar a minha avaliação",
+    "supprimerTexte": "Deixará de contar para a nota do vendedor.",
+    "supprimerTitre": "Eliminar esta avaliação?",
+    "sur5": "{note} em 5",
+    "titre": "Avaliações de {'@'}{pseudo}"
   },
   "conversations": {
     "aucune": "Nenhuma conversa",
@@ -738,13 +827,51 @@
   },
   "admin": {
     "accueil": {
+      "aSurveiller": "A vigiar",
+      "aSurveillerAide": "As contas mais denunciadas, excluindo as denúncias arquivadas.",
+      "aTraiter": "Por tratar",
+      "actifs": "Ativos em 7 dias",
+      "actifs30": "{n} em 30 dias",
+      "adultes": "Adultos",
+      "ages": "Idade",
+      "annonces": "Anúncios",
       "articles": "Artigos",
+      "auTotal": "{n} no total",
+      "aucuneInscription": "Nenhuma inscrição no período.",
+      "commentaires": "Comentários",
       "comptes": "Contas",
+      "comptesBannis": "Contas banidas",
+      "comptesBloques": "Contas bloqueadas",
+      "comptesSupprimes": "Contas eliminadas",
+      "contenus": "Conteúdos",
+      "contenusAide": "O que foi adicionado durante o período.",
+      "contenusSupprimes": "Conteúdos eliminados",
+      "courbeInscriptions": "Inscrições",
+      "delai": "Tempo de tratamento",
       "gererComptes": "Gerir as contas",
+      "heures": "{n} h",
+      "inscrits": "Inscritos",
+      "joursDelai": "{n} d",
       "looks": "Looks",
-      "semaine": "+{n} esta semana",
+      "membres": "Membros",
+      "messages": "Mensagens",
+      "mineurs": "Menores",
+      "moderation": "Moderação",
+      "montant": "Valor trocado",
+      "nouveauxInscrits": "Novos inscritos",
+      "ouverts": "{n} pendente | {n} pendentes",
+      "parMotif": "Denúncias recebidas por motivo",
+      "parType": "Denúncias recebidas por tipo",
+      "personneASurveiller": "Nenhuma conta denunciada.",
+      "recus": "Denúncias recebidas",
       "signalements": "{n} denúncia aguarda decisão | {n} denúncias aguardam decisão",
+      "statuts": {
+        "ACTIF": "Ativas",
+        "BANNI": "Banidas",
+        "BLOQUE": "Bloqueadas"
+      },
       "titre": "Painel geral",
+      "traites": "Denúncias tratadas",
       "ventes": "Vendas",
       "voirJournal": "Ver o registo de ações"
     },
@@ -771,10 +898,26 @@
       "bannir": "Banir",
       "bloquer": "Bloquear",
       "confirmer": {
-        "bannir": { "bouton": "Banir a conta", "texte": "A conta deixará de poder iniciar sessão ou ser criada novamente com o mesmo endereço de e-mail. A ação ficará registada no registo.", "titre": "Banir {'@'}{pseudo}?" },
-        "bloquer": { "bouton": "Bloquear a conta", "texte": "A conta deixará de poder iniciar sessão. Podes desbloqueá-la mais tarde. A ação ficará registada no registo.", "titre": "Bloquear {'@'}{pseudo}?" },
-        "debloquer": { "bouton": "Desbloquear a conta", "texte": "A conta voltará a poder iniciar sessão. A ação ficará registada no registo.", "titre": "Desbloquear {'@'}{pseudo}?" },
-        "supprimer": { "bouton": "Eliminar a conta", "texte": "A conta e todos os seus dados (artigos, looks, anúncios) serão apagados definitivamente. A ação ficará registada no registo.", "titre": "Eliminar {'@'}{pseudo}?" }
+        "bannir": {
+          "bouton": "Banir a conta",
+          "texte": "A conta deixará de poder iniciar sessão ou ser criada novamente com o mesmo endereço de e-mail. A ação ficará registada no registo.",
+          "titre": "Banir {'@'}{pseudo}?"
+        },
+        "bloquer": {
+          "bouton": "Bloquear a conta",
+          "texte": "A conta deixará de poder iniciar sessão. Podes desbloqueá-la mais tarde. A ação ficará registada no registo.",
+          "titre": "Bloquear {'@'}{pseudo}?"
+        },
+        "debloquer": {
+          "bouton": "Desbloquear a conta",
+          "texte": "A conta voltará a poder iniciar sessão. A ação ficará registada no registo.",
+          "titre": "Desbloquear {'@'}{pseudo}?"
+        },
+        "supprimer": {
+          "bouton": "Eliminar a conta",
+          "texte": "A conta e todos os seus dados (artigos, looks, anúncios) serão apagados definitivamente. A ação ficará registada no registo.",
+          "titre": "Eliminar {'@'}{pseudo}?"
+        }
       },
       "debloquer": "Desbloquear",
       "inscritLe": "Inscrito a {date}",

@@ -6,6 +6,8 @@ use App\Api\Pagination;
 use App\Api\Presentateur;
 use App\Entity\Annonce;
 use App\Entity\Conversation;
+use App\Entity\Evaluation;
+use App\Entity\FavoriAnnonce;
 use App\Entity\Message;
 use App\Entity\Utilisateur;
 use App\Enum\ActionJournal;
@@ -14,21 +16,25 @@ use App\Enum\EtatArticle;
 use App\Enum\StatutAnnonce;
 use App\Enum\StatutArticle;
 use App\Enum\TypeNotification;
+use App\Enum\TypeVue;
 use App\Repository\AnnonceRepository;
 use App\Repository\ArticleRepository;
 use App\Repository\ConversationRepository;
+use App\Repository\EvaluationRepository;
+use App\Repository\FavoriAnnonceRepository;
 use App\Repository\PretRepository;
 use App\Service\Acces;
 use App\Service\Journal;
 use App\Service\Look\CoherenceLooks;
 use App\Service\Notifieur;
+use App\Service\Statistiques\CompteurVues;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\Routing\Attribute\Route;
 
 /**
- * Section 4 du contrat : ventes, marché et messagerie entre acheteur et vendeur.
+ * Section 4 du contrat : ventes, marché, favoris, évaluations et messagerie entre acheteur et vendeur.
  * Un mineur voit le marché mais ne vend ni n'achète. Aucun paiement dans l'application.
  */
 #[Route('/api')]
@@ -89,11 +95,13 @@ final class MarcheController extends ApiController
     }
 
     #[Route('/annonces/{id}', name: 'api_annonce', requirements: ['id' => '\d+'], methods: ['GET'])]
-    public function voir(int $id): JsonResponse
+    public function voir(int $id, CompteurVues $vues): JsonResponse
     {
         $visiteur = $this->moiOuVisiteur();
+        $annonce = $this->visible($id, $visiteur);
+        $vues->enregistrer($visiteur, $annonce->getVendeur(), TypeVue::ANNONCE, $annonce->getId());
 
-        return $this->json($this->presentateur->annonceDetail($this->visible($id, $visiteur), $visiteur));
+        return $this->json($this->presentateur->annonceDetail($annonce, $visiteur));
     }
 
     #[Route('/annonces/{id}', name: 'api_annonce_modifier', requirements: ['id' => '\d+'], methods: ['PATCH'])]
@@ -221,6 +229,112 @@ final class MarcheController extends ApiController
             self::page($request),
             fn (array $annonces) => $this->presentateur->annonces($annonces, $moi),
         ));
+    }
+
+    // ---------------------------------------------------------------- Favoris
+
+    #[Route('/annonces/{id}/favori', name: 'api_annonce_favori', requirements: ['id' => '\d+'], methods: ['PUT'])]
+    public function ajouterFavori(int $id, FavoriAnnonceRepository $favoris): JsonResponse
+    {
+        $moi = $this->moi();
+        $annonce = $this->visible($id, $moi);
+        if ($annonce->getVendeur() === $moi) {
+            throw $this->interdit('Tu ne peux pas mettre ta propre annonce en favori.');
+        }
+        if (!$annonce->estActive()) {
+            throw $this->regle('Cette annonce n\'est plus disponible.');
+        }
+        if (null === $favoris->findOneBy(['utilisateur' => $moi, 'annonce' => $annonce])) {
+            $this->em->persist(new FavoriAnnonce($moi, $annonce));
+            $this->em->flush();
+        }
+
+        return $this->json(['nbFavoris' => $favoris->count(['annonce' => $annonce]), 'favori' => true]);
+    }
+
+    #[Route('/annonces/{id}/favori', name: 'api_annonce_retirer_favori', requirements: ['id' => '\d+'], methods: ['DELETE'])]
+    public function retirerFavori(int $id, FavoriAnnonceRepository $favoris): JsonResponse
+    {
+        $moi = $this->moi();
+        $annonce = $this->visible($id, $moi);
+        $favori = $favoris->findOneBy(['utilisateur' => $moi, 'annonce' => $annonce]);
+        if (null !== $favori) {
+            $this->em->remove($favori);
+            $this->em->flush();
+        }
+
+        return $this->json(['nbFavoris' => $favoris->count(['annonce' => $annonce]), 'favori' => false]);
+    }
+
+    /**
+     * Mes favoris encore disponibles : une annonce vendue ou retirée disparaît de la liste.
+     */
+    #[Route('/moi/favoris', name: 'api_moi_favoris', methods: ['GET'])]
+    public function mesFavoris(Request $request): JsonResponse
+    {
+        $moi = $this->moi();
+
+        return $this->json(Pagination::paginer(
+            $this->annonces->requeteMesFavoris($moi),
+            self::page($request),
+            fn (array $annonces) => $this->presentateur->annonces($annonces, $moi),
+        ));
+    }
+
+    // ---------------------------------------------------------------- Évaluations
+
+    /**
+     * L'acheteur évalue le vendeur, une seule fois, quand la vente est conclue.
+     */
+    #[Route('/annonces/{id}/evaluation', name: 'api_annonce_evaluer', requirements: ['id' => '\d+'], methods: ['POST'])]
+    public function evaluer(int $id, Request $request, EvaluationRepository $evaluations): JsonResponse
+    {
+        $moi = $this->moi();
+        $annonce = $this->visible($id, $moi);
+        if ($annonce->getAcheteur() !== $moi) {
+            throw $this->interdit('Seul l\'acheteur peut évaluer cette vente.');
+        }
+        if (StatutAnnonce::VENDUE !== $annonce->getStatut()) {
+            throw $this->regle('Tu pourras évaluer le vendeur une fois la vente conclue.');
+        }
+        if (null !== $evaluations->findOneBy(['annonce' => $annonce])) {
+            throw $this->regle('Tu as déjà évalué cette vente.');
+        }
+        $donnees = $this->lireJson($request);
+        $note = \is_int($donnees['note'] ?? null) ? $donnees['note'] : null;
+        $evaluation = new Evaluation($annonce, $moi, $note, self::texte($donnees['commentaire'] ?? null));
+        $this->valider($evaluation);
+        $this->em->persist($evaluation);
+        $this->notifieur->notifier($annonce->getVendeur(), TypeNotification::EVALUATION_RECUE, $moi, $this->donnees($annonce) + ['note' => $note]);
+        $this->em->flush();
+
+        return $this->cree($this->presentateur->evaluation($evaluation, $moi));
+    }
+
+    /**
+     * Supprimer une évaluation : son auteur, ou l'administrateur. Le vendeur évalué ne le peut pas.
+     */
+    #[Route('/evaluations/{id}', name: 'api_evaluation_supprimer', requirements: ['id' => '\d+'], methods: ['DELETE'])]
+    public function supprimerEvaluation(int $id, EvaluationRepository $evaluations, Journal $journal): JsonResponse
+    {
+        $moi = $this->moi();
+        $evaluation = $evaluations->find($id);
+        if (null === $evaluation) {
+            throw $this->introuvable('Cette évaluation est introuvable.');
+        }
+        $auteur = $evaluation->getAuteur();
+        if ($auteur !== $moi) {
+            if (!$moi->estAdmin()) {
+                throw $this->interdit('Tu ne peux pas supprimer cette évaluation.');
+            }
+            $extrait = mb_substr($evaluation->getCommentaire() ?? $evaluation->getNote().'/5', 0, 80);
+            $journal->ecrire($moi, DomaineJournal::SIGNALEMENTS, ActionJournal::SUPPRIME, 'Évaluation de @'.$auteur->getPseudo().' : « '.$extrait.' »');
+            $this->notifieur->notifier($auteur, TypeNotification::CONTENU_SUPPRIME, null, ['type' => 'EVALUATION', 'titre' => $extrait]);
+        }
+        $this->em->remove($evaluation);
+        $this->em->flush();
+
+        return $this->vide();
     }
 
     // ---------------------------------------------------------------- Messagerie

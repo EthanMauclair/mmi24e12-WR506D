@@ -11,6 +11,8 @@ use App\Entity\Conversation;
 use App\Entity\DetailLivre;
 use App\Entity\DetailVetement;
 use App\Entity\DetailVinyle;
+use App\Entity\Evaluation;
+use App\Entity\FavoriAnnonce;
 use App\Entity\InvitationLogement;
 use App\Entity\JournalAdmin;
 use App\Entity\LikeLook;
@@ -26,7 +28,9 @@ use App\Entity\Stockage;
 use App\Entity\TypePiece;
 use App\Entity\TypeStockage;
 use App\Entity\Utilisateur;
+use App\Entity\Vue;
 use App\Enum\ActionJournal;
+use App\Enum\DecisionSignalement;
 use App\Enum\DomaineJournal;
 use App\Enum\EtatArticle;
 use App\Enum\FamilleCategorie;
@@ -37,6 +41,7 @@ use App\Enum\StatutCompte;
 use App\Enum\TypeCible;
 use App\Enum\TypeInvitation;
 use App\Enum\TypeNotification;
+use App\Enum\TypeVue;
 use Doctrine\Bundle\FixturesBundle\Fixture;
 use Doctrine\Bundle\FixturesBundle\FixtureGroupInterface;
 use Doctrine\Common\DataFixtures\DependentFixtureInterface;
@@ -45,7 +50,8 @@ use Symfony\Component\PasswordHasher\Hasher\UserPasswordHasherInterface;
 
 /**
  * Données de démonstration, reprises des maquettes (docs/penderie-maquettes) : le logement « Paris, rue des Lilas »
- * de @lea.martin, ses co-habitantes, des looks, des annonces, des prêts, des abonnements et des signalements.
+ * de @lea.martin, ses co-habitantes, des looks, des annonces, des prêts, des abonnements,
+ * des vues, des favoris, des évaluations et des signalements.
  * Compte principal : lea.martin@exemple.fr. Tous les comptes ont le mot de passe ComptesFixtures::MOT_DE_PASSE.
  */
 class DemoFixtures extends Fixture implements FixtureGroupInterface, DependentFixtureInterface
@@ -156,6 +162,10 @@ class DemoFixtures extends Fixture implements FixtureGroupInterface, DependentFi
         $a['livre'] = $this->article($lea, $etagereSalon, 'Livre', 'Le jardin des cendres', ['auteur' => 'Inès Morel'], 20, false, null, ModeAjout::SCAN_CODE_BARRES);
         $a['bd'] = $this->article($lea, $etagereBureau, 'Bande dessinée', 'Les sentiers du nord', ['auteur' => 'Hugo Renard'], 19);
         $a['pullVintage'] = $this->article($lea, $commodeSalon, 'Pull', 'Pull vintage moutarde', ['couleur' => 'Moutarde', 'matiere' => 'Laine', 'taille' => 'M'], 60);
+        // Déjà vendus : ils nourrissent la courbe des ventes du tableau de bord
+        $a['blazer'] = $this->article($lea, $armoire, 'Veste', 'Blazer gris chiné', ['couleur' => 'Gris', 'matiere' => 'Laine', 'taille' => '38'], 200);
+        $a['jupe'] = $this->article($lea, $armoire, 'Robe', 'Robe plissée noire', ['couleur' => 'Noir', 'matiere' => 'Polyester', 'taille' => '38'], 180);
+        $a['sac'] = $this->article($lea, $commode, 'Sac', 'Sac bandoulière camel', ['couleur' => 'Camel', 'matiere' => 'Cuir'], 120);
 
         // ---------------------------------------------------------------- Articles des autres membres
         $camille = $m['camille.r'];
@@ -206,7 +216,7 @@ class DemoFixtures extends Fixture implements FixtureGroupInterface, DependentFi
         $this->pret($j['pochette'], $julie, $lea, null, '-1 day', null, '+14 days');
 
         // ---------------------------------------------------------------- Ventes (maquettes 16 à 20)
-        $this->annonce($c['manteau'], '85', EtatArticle::TRES_BON_ETAT, '-6 days');
+        $manteau = $this->annonce($c['manteau'], '85', EtatArticle::TRES_BON_ETAT, '-6 days');
         $annonceRobe = $this->annonce($a['robePortefeuille'], '35', EtatArticle::TRES_BON_ETAT, '-14 days', $julie, '-2 days');
         $this->annonce($n['doudoune'], '55', EtatArticle::BON_ETAT, '-9 days');
         $montreNoa = $this->annonce($n['montre'], '75', EtatArticle::TRES_BON_ETAT, '-3 days');
@@ -215,6 +225,22 @@ class DemoFixtures extends Fixture implements FixtureGroupInterface, DependentFi
         $this->annonce($j['robeFleurie'], '22', EtatArticle::BON_ETAT, '-40 days', $noa, '-30 days', '-26 days');
         $this->annonce($n['horizons'], '15', EtatArticle::NEUF, '-35 days', $lea, '-25 days', '-23 days');
         $vendue = $this->annonce($a['pullVintage'], '28', EtatArticle::BON_ETAT, '-50 days', $julie, '-45 days', '-43 days');
+        $venteBlazer = $this->annonce($a['blazer'], '45', EtatArticle::TRES_BON_ETAT, '-175 days', $camille, '-168 days', '-165 days');
+        $venteJupe = $this->annonce($a['jupe'], '18', EtatArticle::BON_ETAT, '-110 days', $noa, '-100 days', '-97 days');
+        $venteSac = $this->annonce($a['sac'], '40', EtatArticle::BON_ETAT, '-20 days', $marie, '-12 days', '-9 days');
+
+        // Évaluations des vendeurs ; Léa n'a pas encore évalué Noa pour « Horizons »
+        $this->evaluation($venteBlazer, $camille, 5, 'Blazer impeccable, remis en main propre.', '-164 days');
+        $this->evaluation($venteJupe, $noa, 4, null, '-95 days');
+        $this->evaluation($vendue, $julie, 5, 'Parfait, comme sur la photo.', '-42 days');
+        $this->evaluation($venteSac, $marie, 4, 'Très beau sac, une petite trace non signalée.', '-8 days');
+
+        // Favoris
+        $this->favori($camille, $annonceRobe, '-10 days');
+        $this->favori($julie, $annonceRobe, '-5 days');
+        $this->favori($m['lea.m'], $annonceRobe, '-3 days');
+        $this->favori($lea, $montreNoa, '-2 days');
+        $this->favori($lea, $manteau, '-1 day');
 
         // Conversation entre Julie et Léa à propos de la robe portefeuille
         $conversation = (new Conversation())->setAnnonce($annonceRobe)->setAcheteur($julie);
@@ -243,8 +269,8 @@ class DemoFixtures extends Fixture implements FixtureGroupInterface, DependentFi
         $lookDimanche = $this->look($camille, 'Look du dimanche', [$c['pullNoir'], $c['pantalon'], $c['impermeable'], $c['montre']], '-3 days', '-2 hours');
         $this->look($julie, 'Bureau sobre', [$j['chemise'], $j['pantalon'], $j['mocassins']], '-2 days', '-1 day');
         $this->look($noa, 'Week-end en ville', [$n['sweat'], $n['jogging']], '-16 days', '-15 days');
-        $this->look($lea, 'Week-end en ville', [$a['pullCol'], $a['pantalon'], $a['baskets'], $a['echarpe']], '-17 days', '-16 days');
-        $this->look($lea, 'Printemps', [$a['tshirt'], $a['pantalonLin'], $a['baskets']], '-30 days', '-29 days');
+        $lookWeekend = $this->look($lea, 'Week-end en ville', [$a['pullCol'], $a['pantalon'], $a['baskets'], $a['echarpe']], '-17 days', '-16 days');
+        $lookPrintemps = $this->look($lea, 'Printemps', [$a['tshirt'], $a['pantalonLin'], $a['baskets']], '-30 days', '-29 days');
         $this->look($lea, 'Bureau sobre', [$a['gilet'], $a['pantalon'], $a['baskets']], '-19 days');
         $this->look($lea, 'Soirée d\'hiver', [$a['top'], $a['pantalon'], $a['echarpe']], '-22 days');
         $repasse = $this->look($lea, 'Look du dimanche', [$a['pullCol'], $a['pantalonLin'], $a['trench']], '-18 days');
@@ -253,6 +279,11 @@ class DemoFixtures extends Fixture implements FixtureGroupInterface, DependentFi
         foreach ([$lea, $julie, $leaM] as $fan) {
             $manager->persist(new LikeLook($fan, $lookDimanche));
         }
+        foreach ([[$camille, $lookWeekend, '-15 days'], [$julie, $lookWeekend, '-12 days'], [$noa, $lookWeekend, '-6 days'], [$leaM, $lookWeekend, '-2 days'], [$camille, $lookPrintemps, '-28 days'], [$julie, $lookPrintemps, '-20 days']] as [$fan, $look, $quand]) {
+            $manager->persist((new LikeLook($fan, $look))->setCreatedAt(new \DateTimeImmutable($quand)));
+        }
+        $this->commentaire($lookWeekend, $camille, 'Les baskets blanches vont avec tout !', '-14 days');
+        $this->commentaire($lookWeekend, $leaM, 'Je veux la même écharpe.', '-2 days');
         $this->commentaire($lookDimanche, $julie, 'J\'adore ce combo avec le manteau !', '-2 hours');
         $this->commentaire($lookDimanche, $noa, 'Où as-tu trouvé le pull ?', '-1 hour');
         $this->commentaire($lookDimanche, $leaM, 'Très beau look.', '-30 minutes');
@@ -260,6 +291,16 @@ class DemoFixtures extends Fixture implements FixtureGroupInterface, DependentFi
         $this->commentaireArticle($a['pullCol'], $camille, 'Il te va trop bien, ce pull.', '-5 days');
 
         $manager->flush();
+
+        // ---------------------------------------------------------------- Vues (une par membre, par contenu et par jour)
+        $visiteurs = [$camille, $julie, $noa, $marie, $leaM, $m['mathis.v'], $m['sarah.k']];
+        $this->vues($visiteurs, $lea, TypeVue::PROFIL, $lea->getId(), 75, 12);
+        $this->vues($visiteurs, $lea, TypeVue::LOOK, $lookWeekend->getId(), 16, 20);
+        $this->vues($visiteurs, $lea, TypeVue::LOOK, $lookPrintemps->getId(), 29, 8);
+        $this->vues($visiteurs, $lea, TypeVue::ANNONCE, $annonceRobe->getId(), 14, 25);
+        $this->vues([$lea, $julie, $noa, $leaM], $camille, TypeVue::LOOK, $lookDimanche->getId(), 2, 80);
+        $this->vues([$lea, $julie, $leaM], $camille, TypeVue::ANNONCE, $manteau->getId(), 6, 30);
+        $this->vues([$lea, $camille, $julie], $noa, TypeVue::ANNONCE, $montreNoa->getId(), 3, 50);
 
         // ---------------------------------------------------------------- Notifications de Léa (maquette 26)
         $this->notification($lea, TypeNotification::INVITATION_LOGEMENT, $marie, ['invitationId' => $invitation->getId(), 'logementId' => $mamie->getId(), 'logement' => $mamie->getNom()], '-3 hours');
@@ -276,8 +317,11 @@ class DemoFixtures extends Fixture implements FixtureGroupInterface, DependentFi
         $this->signalement($julie, TypeCible::COMMENTAIRE, $spam->getId(), $leaM, (string) $spam->getContenu(), MotifSignalement::SPAM, 'Elle en poste partout.');
         $this->signalement($m['lea.m'], TypeCible::ANNONCE, $montreNoa->getId(), $noa, 'Montre acier · 75.00 €', MotifSignalement::ARNAQUE, 'La photo semble venir d\'un site de vente.');
         $this->signalement($camille, TypeCible::PROFIL, $m['user4821']->getId(), $m['user4821'], '@user4821', MotifSignalement::HARCELEMENT, 'Messages insistants après une vente.');
-
         $admin = $this->getReference('compte-admin', Utilisateur::class);
+        $classe = (new Signalement($noa, TypeCible::PROFIL, $julie->getId(), $julie, '@julie.b'))->setMotif(MotifSignalement::AUTRE)->setCreatedAt(new \DateTimeImmutable('-30 hours'));
+        $classe->traiter(DecisionSignalement::CLASSE_SANS_SUITE, $admin);
+        $manager->persist($classe);
+
         foreach ([
             [DomaineJournal::LISTES, ActionJournal::AJOUTE, 'Type de pièce « Dressing »', '-19 days'],
             [DomaineJournal::LISTES, ActionJournal::MODIFIE, 'Type de stockage « Tiroir »', '-15 days'],
@@ -302,6 +346,8 @@ class DemoFixtures extends Fixture implements FixtureGroupInterface, DependentFi
             ->setDateNaissance(new \DateTimeImmutable($naissance))
             ->setEstPrive($prive)
             ->setCreatedAt(new \DateTimeImmutable('-'.$joursAnciennete.' days'))
+            // Dernière connexion dans les 40 derniers jours, stable d'un chargement à l'autre
+            ->setDerniereConnexionAt(new \DateTimeImmutable('-'.min($joursAnciennete, crc32($pseudo) % 40).' days'))
             ->setMotDePasse('');
         $membre->setMotDePasse($this->hacheur->hashPassword($membre, ComptesFixtures::MOT_DE_PASSE));
         $this->manager->persist($membre);
@@ -410,11 +456,37 @@ class DemoFixtures extends Fixture implements FixtureGroupInterface, DependentFi
         return $annonce;
     }
 
+    private function evaluation(Annonce $annonce, Utilisateur $auteur, int $note, ?string $commentaire, string $quand): void
+    {
+        $this->manager->persist((new Evaluation($annonce, $auteur, $note, $commentaire))->setCreatedAt(new \DateTimeImmutable($quand)));
+    }
+
+    private function favori(Utilisateur $membre, Annonce $annonce, string $quand): void
+    {
+        $this->manager->persist((new FavoriAnnonce($membre, $annonce))->setCreatedAt(new \DateTimeImmutable($quand)));
+    }
+
+    /**
+     * Répartit des vues sur les derniers jours ; chaque visiteur passe $chances jours sur 100, toujours les mêmes.
+     *
+     * @param list<Utilisateur> $visiteurs
+     */
+    private function vues(array $visiteurs, Utilisateur $proprietaire, TypeVue $type, int $cibleId, int $jours, int $chances): void
+    {
+        foreach ($visiteurs as $visiteur) {
+            for ($jour = 0; $jour < $jours; ++$jour) {
+                if (crc32($type->value.$proprietaire->getPseudo().$jours.$visiteur->getPseudo().$jour) % 100 < $chances) {
+                    $this->manager->persist(new Vue($visiteur, $proprietaire, $type, $cibleId, new \DateTimeImmutable('-'.$jour.' days midnight')));
+                }
+            }
+        }
+    }
+
     private function abonnement(Utilisateur $abonne, Utilisateur $suivi, bool $ami = false, bool $accepte = true): void
     {
         $abonnement = (new Abonnement())->setAbonne($abonne)->setSuivi($suivi);
         if ($accepte) {
-            $abonnement->accepter();
+            $abonnement->accepter()->setAccepteAt(new \DateTimeImmutable('-'.(1 + crc32($abonne->getPseudo().$suivi->getPseudo()) % 80).' days'));
         }
         $abonnement->setEstAmi($ami);
         $this->manager->persist($abonnement);

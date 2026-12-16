@@ -10,6 +10,9 @@ import Feuille from '@/components/Feuille.vue'
 import Icone from '@/components/Icone.vue'
 import Miniature from '@/components/Miniature.vue'
 import EnTete from '@/components/cadre/EnTete.vue'
+import BoutonFavori from '@/components/marche/BoutonFavori.vue'
+import Etoiles from '@/components/marche/Etoiles.vue'
+import Evaluer from '@/components/marche/Evaluer.vue'
 import Signaler from '@/components/social/Signaler.vue'
 import { useEnvoi } from '@/composables/envoi'
 import { api } from '@/services/api'
@@ -18,7 +21,7 @@ import { formatPrix } from '@/utils/prix'
 
 // Maquettes 17a (annonce), 17b (visiteur), 17c (compte mineur), 17d (déjà réservée)
 const props = defineProps({ id: { type: String, required: true } })
-const { t } = useI18n()
+const { t, n } = useI18n()
 const router = useRouter()
 const session = useSessionStore()
 const { enCours, erreur, envoyer } = useEnvoi()
@@ -28,6 +31,7 @@ const introuvable = ref(false)
 const contact = ref(false)
 const message = ref('')
 const signalement = ref(false)
+const evaluation = ref(false)
 const details = computed(() => Object.entries(annonce.value?.details ?? {}).filter(([, valeur]) => valeur))
 const estAcheteur = computed(() => annonce.value?.acheteur && annonce.value.acheteur.pseudo === session.utilisateur?.pseudo)
 
@@ -54,6 +58,11 @@ async function contacter() {
     const reponse = await api(`/annonces/${props.id}/conversations`, { methode: 'POST', corps: { contenu: message.value.trim() } })
     router.push({ name: 'conversation', params: { id: reponse.conversation.id } })
   })
+}
+
+async function evaluee() {
+  evaluation.value = false
+  await charger()
 }
 
 onMounted(charger)
@@ -85,6 +94,11 @@ onMounted(charger)
           <span class="badge badge--categorie">{{ annonce.categorie.nom }}</span>
         </p>
         <h1 class="titre-annonce">{{ annonce.article.titre }}</h1>
+        <BoutonFavori v-if="!annonce.estAMoi && ['EN_VENTE', 'RESERVEE'].includes(annonce.statut)" v-model:annonce="annonce" />
+        <p v-if="annonce.estAMoi" class="ligne texte-secondaire">
+          <span class="compteur"><Icone nom="oeil" :taille="18" />{{ t('tableauDeBord.vues', annonce.nbVues) }}</span>
+          <span class="compteur"><Icone nom="coeur" :taille="18" />{{ t('favoris.nombre', annonce.nbFavoris) }}</span>
+        </p>
 
         <section v-if="details.length">
           <h2 class="titre-section espace">{{ t('annonce.details') }}</h2>
@@ -102,7 +116,10 @@ onMounted(charger)
             <Avatar :membre="annonce.vendeur" :taille="48" />
             <span class="flexible">
               <span class="texte-gras bloc">@{{ annonce.vendeur.pseudo }}</span>
-              <span class="texte-petit">{{ t('annonce.vendeur') }}</span>
+              <RouterLink v-if="annonce.evaluationsVendeur.nombre" :to="{ name: 'evaluations', params: { pseudo: annonce.vendeur.pseudo } }" class="notes texte-petit">
+                <Etoiles :note="annonce.evaluationsVendeur.moyenne" :taille="14" />{{ n(annonce.evaluationsVendeur.moyenne) }} · {{ t('evaluations.nombre', annonce.evaluationsVendeur.nombre) }}
+              </RouterLink>
+              <span v-else class="texte-petit">{{ t('evaluations.aucune') }}</span>
             </span>
             <RouterLink :to="{ name: 'profilMembre', params: { pseudo: annonce.vendeur.pseudo } }" class="bouton bouton--contour bouton--petit">{{ t('annonce.voirProfil') }}</RouterLink>
           </div>
@@ -131,6 +148,8 @@ onMounted(charger)
           </template>
           <template v-else-if="estAcheteur">
             <p class="bandeau bandeau--succes"><Icone nom="coche" />{{ t(annonce.statut === 'VENDUE' ? 'annonce.achete' : 'annonce.tuAsReserve') }}</p>
+            <button v-if="annonce.peutEvaluer" type="button" class="bouton bouton--large" @click="evaluation = true"><Icone nom="etoile" :taille="20" />{{ t('evaluations.evaluer') }}</button>
+            <p v-else-if="annonce.evaluation" class="ligne texte-secondaire">{{ t('evaluations.maNote') }} <Etoiles :note="annonce.evaluation.note" /></p>
             <button v-if="annonce.peutAnnuler" type="button" class="bouton bouton--contour bouton--large" :disabled="enCours" @click="agir(`/annonces/${annonce.id}/reservation`, 'DELETE')">{{ t('ventes.annulerReservation') }}</button>
           </template>
           <button v-else-if="!annonce.refusReservation" type="button" class="bouton bouton--large" :disabled="enCours" @click="agir(`/annonces/${annonce.id}/reservation`, 'POST')">
@@ -154,6 +173,7 @@ onMounted(charger)
         <button type="button" class="bouton bouton--contour bouton--large" @click="contact = false">{{ t('commun.annuler') }}</button>
       </form>
     </Feuille>
+    <Evaluer v-if="evaluation" ouverte :annonce="annonce" @fermer="evaluation = false" @evaluee="evaluee" />
     <Signaler v-if="signalement" :ouverte="signalement" type="ANNONCE" :cible-id="annonce.id" @fermer="signalement = false" />
   </article>
 </template>
@@ -238,6 +258,20 @@ onMounted(charger)
 
 .bloc {
   display: block;
+}
+
+.compteur {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.notes {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 6px;
+  min-height: 32px;
 }
 
 .signaler {

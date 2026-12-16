@@ -5,18 +5,22 @@ namespace App\Controller;
 use App\Api\Pagination;
 use App\Api\Presentateur;
 use App\Entity\Abonnement;
+use App\Entity\Evaluation;
 use App\Entity\Utilisateur;
 use App\Enum\StatutAbonnement;
 use App\Enum\StatutLook;
 use App\Enum\TypeNotification;
+use App\Enum\TypeVue;
 use App\Repository\AbonnementRepository;
 use App\Repository\AnnonceRepository;
 use App\Repository\ArticleRepository;
+use App\Repository\EvaluationRepository;
 use App\Repository\LookRepository;
 use App\Repository\NotificationRepository;
 use App\Repository\UtilisateurRepository;
 use App\Service\Acces;
 use App\Service\Notifieur;
+use App\Service\Statistiques\CompteurVues;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
@@ -63,12 +67,13 @@ final class ProfilController extends ApiController
     }
 
     #[Route('/profils/{pseudo}', name: 'api_profil', requirements: ['pseudo' => self::PSEUDO], methods: ['GET'])]
-    public function voir(string $pseudo): JsonResponse
+    public function voir(string $pseudo, EvaluationRepository $evaluations, CompteurVues $vues): JsonResponse
     {
         $visiteur = $this->moiOuVisiteur();
         $membre = $this->profil($pseudo, $visiteur);
         $voitContenu = $this->acces->voitContenu($visiteur, $membre);
         $compteurs = $this->abonnements->compter($membre);
+        $vues->enregistrer($visiteur, $membre, TypeVue::PROFIL, $membre->getId());
 
         return $this->json($this->presentateur->membre($membre) + [
             'bio' => $voitContenu ? $membre->getBio() : null,
@@ -77,6 +82,7 @@ final class ProfilController extends ApiController
             'voitContenu' => $voitContenu,
             'nbAbonnes' => $compteurs['abonnes'],
             'nbAbonnements' => $compteurs['abonnements'],
+            'evaluations' => $evaluations->resume($membre),
             'peutSignaler' => null !== $visiteur && $visiteur !== $membre,
         ]);
     }
@@ -118,6 +124,22 @@ final class ProfilController extends ApiController
             self::page($request),
             fn (array $liste) => $this->presentateur->looks($liste, $visiteur, $looks->compteurs($liste, $visiteur)),
         ));
+    }
+
+    /**
+     * Évaluations laissées par ses acheteurs. Visibles même sur un compte privé, dont les annonces sont sur le marché.
+     */
+    #[Route('/profils/{pseudo}/evaluations', name: 'api_profil_evaluations', requirements: ['pseudo' => self::PSEUDO], methods: ['GET'])]
+    public function evaluations(string $pseudo, Request $request, EvaluationRepository $evaluations): JsonResponse
+    {
+        $visiteur = $this->moiOuVisiteur();
+        $membre = $this->profil($pseudo, $visiteur);
+
+        return $this->json(Pagination::paginer(
+            $evaluations->requeteRecues($membre),
+            self::page($request),
+            fn (array $liste) => array_map(fn (Evaluation $e) => $this->presentateur->evaluation($e, $visiteur), $liste),
+        ) + $evaluations->resume($membre));
     }
 
     // ---------------------------------------------------------------- Abonnements

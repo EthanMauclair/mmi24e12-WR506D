@@ -85,6 +85,14 @@ class Signalement
         $this->traiteAt = new \DateTimeImmutable();
     }
 
+    /** Réservé aux fixtures de démonstration */
+    public function setCreatedAt(\DateTimeImmutable $createdAt): static
+    {
+        $this->createdAt = $createdAt;
+
+        return $this;
+    }
+
     public function estOuvert(): bool
     {
         return StatutSignalement::OUVERT === $this->statut;

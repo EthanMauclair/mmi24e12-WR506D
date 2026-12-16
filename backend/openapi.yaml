@@ -313,45 +313,31 @@ paths:
     get:
       tags:
         - Compte
-      summary: "Mon tableau de bord personnel"
+      summary: "Mon audience et ma boutique"
       description: "**Qui :** Connecté."
+      parameters:
+        - name: jours
+          in: query
+          required: false
+          description: "Période, en jours ; chaque mesure est comparée à la période précédente"
+          schema:
+            type: integer
+            enum:
+              - 7
+              - 30
+              - 90
+            default: 30
       responses:
         "200":
           description: "Réussi"
           content:
             application/json:
               schema:
-                type: object
-                properties:
-                  abonnes:
-                    type: object
-                    properties:
-                      total:
-                        type: integer
-                      ceMois:
-                        type: integer
-                  articles:
-                    type: integer
-                  ventes:
-                    type: integer
-                  looks:
-                    type: object
-                    properties:
-                      publies:
-                        type: integer
-                      total:
-                        type: integer
-                  parCategorie:
-                    type: array
-                    items:
-                      type: object
-                      properties:
-                        nom:
-                          type: string
-                        nombre:
-                          type: integer
+                $ref: "#/components/schemas/TableauDeBord"
         "401":
           $ref: "#/components/responses/E401"
+        "422":
+          $ref: "#/components/responses/E422"
   /moi/rattachement:
     post:
       tags:
@@ -1929,6 +1915,160 @@ paths:
                           $ref: "#/components/schemas/Annonce"
         "401":
           $ref: "#/components/responses/E401"
+  /moi/favoris:
+    get:
+      tags:
+        - "Marché"
+      summary: "Mes annonces favorites"
+      description: "**Qui :** Connecté."
+      parameters:
+        - name: page
+          in: query
+          required: false
+          description: "Numéro de page (20 éléments par page)"
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: "Réussi"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/Page"
+                  - type: object
+                    properties:
+                      elements:
+                        type: array
+                        items:
+                          $ref: "#/components/schemas/Annonce"
+        "401":
+          $ref: "#/components/responses/E401"
+  /annonces/{id}/favori:
+    put:
+      tags:
+        - "Marché"
+      summary: "Ajouter aux favoris"
+      description: "**Qui :** Connecté, pas le vendeur."
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: "Réussi"
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  nbFavoris:
+                    type: integer
+                  favori:
+                    type: boolean
+        "401":
+          $ref: "#/components/responses/E401"
+        "403":
+          $ref: "#/components/responses/E403"
+        "404":
+          $ref: "#/components/responses/E404"
+        "422":
+          $ref: "#/components/responses/E422"
+    delete:
+      tags:
+        - "Marché"
+      summary: "Retirer des favoris"
+      description: "**Qui :** Connecté."
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: "Réussi"
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  nbFavoris:
+                    type: integer
+                  favori:
+                    type: boolean
+        "401":
+          $ref: "#/components/responses/E401"
+        "404":
+          $ref: "#/components/responses/E404"
+  /annonces/{id}/evaluation:
+    post:
+      tags:
+        - "Marché"
+      summary: "Évaluer le vendeur après un achat"
+      description: "**Qui :** L'acheteur, une seule fois, quand l'annonce est vendue."
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                note:
+                  type: integer
+                  minimum: 1
+                  maximum: 5
+                commentaire:
+                  type:
+                    - string
+                    - "null"
+                  maxLength: 500
+              required:
+                - note
+      responses:
+        "201":
+          description: "Créé"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Evaluation"
+        "401":
+          $ref: "#/components/responses/E401"
+        "403":
+          $ref: "#/components/responses/E403"
+        "404":
+          $ref: "#/components/responses/E404"
+        "422":
+          $ref: "#/components/responses/E422"
+  /evaluations/{id}:
+    delete:
+      tags:
+        - "Marché"
+      summary: "Supprimer une évaluation"
+      description: "**Qui :** Son auteur ou l'administrateur."
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: "Supprimé"
+        "401":
+          $ref: "#/components/responses/E401"
+        "403":
+          $ref: "#/components/responses/E403"
+        "404":
+          $ref: "#/components/responses/E404"
   /annonces/{id}/conversations:
     post:
       tags:
@@ -2689,6 +2829,48 @@ paths:
           $ref: "#/components/responses/E401"
         "404":
           $ref: "#/components/responses/E404"
+  /profils/{pseudo}/evaluations:
+    get:
+      tags:
+        - Social
+      summary: "Évaluations reçues comme vendeur"
+      description: "**Qui :** Tout le monde."
+      security:
+        -         - session: {}
+      parameters:
+        - name: pseudo
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: page
+          in: query
+          required: false
+          description: "Numéro de page (20 éléments par page)"
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: "Réussi"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/Page"
+                  - type: object
+                    properties:
+                      elements:
+                        type: array
+                        items:
+                          $ref: "#/components/schemas/Evaluation"
+                      moyenne:
+                        type:
+                          - number
+                          - "null"
+                      nombre:
+                        type: integer
+        "404":
+          $ref: "#/components/responses/E404"
   /profils/{pseudo}/abonnement:
     post:
       tags:
@@ -3232,30 +3414,33 @@ paths:
     get:
       tags:
         - Administrateur
-      summary: "Tableau de bord global (progression sur 7 jours)"
+      summary: "Les données de l'application"
       description: "**Qui :** Administrateur."
+      parameters:
+        - name: jours
+          in: query
+          required: false
+          description: "Période, en jours ; chaque mesure est comparée à la période précédente"
+          schema:
+            type: integer
+            enum:
+              - 7
+              - 30
+              - 90
+            default: 30
       responses:
         "200":
           description: "Réussi"
           content:
             application/json:
               schema:
-                type: object
-                properties:
-                  comptes:
-                    $ref: "#/components/schemas/Indicateur"
-                  articles:
-                    $ref: "#/components/schemas/Indicateur"
-                  ventes:
-                    $ref: "#/components/schemas/Indicateur"
-                  looks:
-                    $ref: "#/components/schemas/Indicateur"
-                  signalementsOuverts:
-                    type: integer
+                $ref: "#/components/schemas/TableauDeBordAdmin"
         "401":
           $ref: "#/components/responses/E401"
         "403":
           $ref: "#/components/responses/E403"
+        "422":
+          $ref: "#/components/responses/E422"
   /admin/comptes:
     get:
       tags:
@@ -4186,6 +4371,7 @@ components:
         - NOUVEAU_MESSAGE
         - LOOK_BROUILLON
         - CONTENU_SUPPRIME
+        - EVALUATION_RECUE
     Erreur:
       type: object
       properties:
@@ -4667,6 +4853,16 @@ components:
           type: boolean
         article:
           $ref: "#/components/schemas/ArticleResume"
+        nbFavoris:
+          type: integer
+        favori:
+          type: boolean
+        evaluation:
+          oneOf:
+            - $ref: "#/components/schemas/Evaluation"
+            - type: "null"
+        peutEvaluer:
+          type: boolean
       description: "Jamais la pièce ni le stockage de l'article"
     AnnonceDetail:
       allOf:
@@ -4693,6 +4889,20 @@ components:
                 - RESERVEE
             peutAnnuler:
               type: boolean
+            evaluationsVendeur:
+              type: object
+              properties:
+                moyenne:
+                  type:
+                    - number
+                    - "null"
+                nombre:
+                  type: integer
+            nbVues:
+              type:
+                - integer
+                - "null"
+              description: "Visible du vendeur seulement"
     Message:
       type: object
       properties:
@@ -4825,6 +5035,15 @@ components:
               type: integer
             peutSignaler:
               type: boolean
+            evaluations:
+              type: object
+              properties:
+                moyenne:
+                  type:
+                    - number
+                    - "null"
+                nombre:
+                  type: integer
     Notification:
       type: object
       properties:
@@ -4954,10 +5173,337 @@ components:
         createdAt:
           type: string
           format: date-time
-    Indicateur:
+    Mesure:
       type: object
       properties:
-        total:
+        valeur:
+          type:
+            - number
+            - "null"
+        precedent:
+          type:
+            - number
+            - "null"
+      description: "Valeur sur la période et sur la période précédente ; null quand elle ne se calcule pas"
+    Evaluation:
+      type: object
+      properties:
+        id:
           type: integer
-        semaine:
+        note:
           type: integer
+          minimum: 1
+          maximum: 5
+        commentaire:
+          type:
+            - string
+            - "null"
+        auteur:
+          $ref: "#/components/schemas/Membre"
+        article:
+          type:
+            - string
+            - "null"
+        createdAt:
+          type: string
+          format: "date-time"
+        peutSupprimer:
+          type: boolean
+    TableauDeBord:
+      type: object
+      properties:
+        periode:
+          type: object
+          properties:
+            jours:
+              type: integer
+            debut:
+              type: string
+              format: date
+        audience:
+          type: object
+          properties:
+            abonnes:
+              type: object
+              properties:
+                total:
+                  type: integer
+                nouveaux:
+                  $ref: "#/components/schemas/Mesure"
+                courbe:
+                  type: array
+                  items:
+                    type: object
+                    properties:
+                      debut:
+                        type: string
+                        format: date
+                      fin:
+                        type: string
+                        format: date
+                      valeur:
+                        type: integer
+            vuesProfil:
+              $ref: "#/components/schemas/Mesure"
+            comptesTouches:
+              $ref: "#/components/schemas/Mesure"
+            interactions:
+              allOf:
+                - $ref: "#/components/schemas/Mesure"
+                - type: object
+                  properties:
+                    jaime:
+                      type: integer
+                    commentaires:
+                      type: integer
+            vuesLooks:
+              $ref: "#/components/schemas/Mesure"
+            tauxEngagement:
+              $ref: "#/components/schemas/Mesure"
+            meilleursLooks:
+              type: array
+              items:
+                type: object
+                properties:
+                  id:
+                    type: integer
+                  titre:
+                    type: string
+                  articles:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/ArticleResume"
+                  jaime:
+                    type: integer
+                  commentaires:
+                    type: integer
+                  vues:
+                    type: integer
+        boutique:
+          type: object
+          properties:
+            ventes:
+              type: object
+              properties:
+                montant:
+                  $ref: "#/components/schemas/Mesure"
+                nombre:
+                  $ref: "#/components/schemas/Mesure"
+                parMois:
+                  type: array
+                  items:
+                    type: object
+                    properties:
+                      mois:
+                        type: string
+                      montant:
+                        type: number
+                      nombre:
+                        type: integer
+            annonces:
+              type: object
+              properties:
+                enLigne:
+                  type: integer
+                reservees:
+                  type: integer
+                vendues:
+                  type: integer
+            vues:
+              $ref: "#/components/schemas/Mesure"
+            acheteursInteresses:
+              $ref: "#/components/schemas/Mesure"
+            favoris:
+              $ref: "#/components/schemas/Mesure"
+            parAnnonce:
+              type: array
+              items:
+                type: object
+                properties:
+                  id:
+                    type: integer
+                  titre:
+                    type: string
+                  statut:
+                    $ref: "#/components/schemas/StatutAnnonce"
+                  vues:
+                    type: integer
+                  favoris:
+                    type: integer
+                  acheteursInteresses:
+                    type: integer
+            evaluations:
+              type: object
+              properties:
+                moyenne:
+                  type:
+                    - number
+                    - "null"
+                nombre:
+                  type: integer
+            achats:
+              type: object
+              properties:
+                nombre:
+                  $ref: "#/components/schemas/Mesure"
+                montant:
+                  $ref: "#/components/schemas/Mesure"
+    TableauDeBordAdmin:
+      type: object
+      properties:
+        periode:
+          type: object
+          properties:
+            jours:
+              type: integer
+            debut:
+              type: string
+              format: date
+        inscrits:
+          type: object
+          properties:
+            total:
+              type: integer
+            nouveaux:
+              $ref: "#/components/schemas/Mesure"
+            courbe:
+              type: array
+              items:
+                type: object
+                properties:
+                  debut:
+                    type: string
+                    format: date
+                  fin:
+                    type: string
+                    format: date
+                  valeur:
+                    type: integer
+        membres:
+          type: object
+          properties:
+            actifs7:
+              type: integer
+            actifs30:
+              type: integer
+            adultes:
+              type: integer
+            mineurs:
+              type: integer
+            actifs:
+              type: integer
+            bloques:
+              type: integer
+            bannis:
+              type: integer
+        contenus:
+          type: object
+          properties:
+            articles:
+              type: object
+              properties:
+                total:
+                  type: integer
+                nouveaux:
+                  $ref: "#/components/schemas/Mesure"
+            looks:
+              type: object
+              properties:
+                total:
+                  type: integer
+                nouveaux:
+                  $ref: "#/components/schemas/Mesure"
+            annonces:
+              type: object
+              properties:
+                total:
+                  type: integer
+                nouveaux:
+                  $ref: "#/components/schemas/Mesure"
+            commentaires:
+              type: object
+              properties:
+                total:
+                  type: integer
+                nouveaux:
+                  $ref: "#/components/schemas/Mesure"
+            messages:
+              type: object
+              properties:
+                total:
+                  type: integer
+                nouveaux:
+                  $ref: "#/components/schemas/Mesure"
+        marche:
+          type: object
+          properties:
+            ventes:
+              type: object
+              properties:
+                total:
+                  type: number
+                periode:
+                  $ref: "#/components/schemas/Mesure"
+            montant:
+              type: object
+              properties:
+                total:
+                  type: number
+                periode:
+                  $ref: "#/components/schemas/Mesure"
+        moderation:
+          type: object
+          properties:
+            aTraiter:
+              type: integer
+            recus:
+              $ref: "#/components/schemas/Mesure"
+            traites:
+              $ref: "#/components/schemas/Mesure"
+            delaiHeures:
+              $ref: "#/components/schemas/Mesure"
+            parMotif:
+              type: array
+              items:
+                type: object
+                properties:
+                  motif:
+                    type: string
+                  nombre:
+                    type: integer
+            parType:
+              type: array
+              items:
+                type: object
+                properties:
+                  type:
+                    type: string
+                  nombre:
+                    type: integer
+            sanctions:
+              type: object
+              properties:
+                contenusSupprimes:
+                  $ref: "#/components/schemas/Mesure"
+                comptesBloques:
+                  $ref: "#/components/schemas/Mesure"
+                comptesBannis:
+                  $ref: "#/components/schemas/Mesure"
+                comptesSupprimes:
+                  $ref: "#/components/schemas/Mesure"
+        aSurveiller:
+          type: array
+          items:
+            allOf:
+              - $ref: "#/components/schemas/Membre"
+              - type: object
+                properties:
+                  statut:
+                    $ref: "#/components/schemas/StatutCompte"
+                  signalements:
+                    type: integer
+                  ouverts:
+                    type: integer
+                  dernierAt:
+                    type: string
+                    format: "date-time"

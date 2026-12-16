@@ -7,8 +7,8 @@ use App\Controller\ApiController;
 use App\Entity\JournalAdmin;
 use App\Enum\DomaineJournal;
 use App\Repository\JournalAdminRepository;
-use App\Repository\SignalementRepository;
-use Doctrine\DBAL\Connection;
+use App\Service\Statistiques\Periode;
+use App\Service\Statistiques\TableauDeBordAdmin;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\Routing\Attribute\Route;
@@ -20,25 +20,12 @@ use Symfony\Component\Routing\Attribute\Route;
 final class AccueilController extends ApiController
 {
     /**
-     * Comptes, articles, ventes et looks, avec leur progression sur 7 jours, et les signalements ouverts.
+     * Inscriptions, membres, contenus, marché et modération, sur 7, 30 ou 90 jours.
      */
     #[Route('/tableau-de-bord', name: 'api_admin_tableau_de_bord', methods: ['GET'])]
-    public function tableauDeBord(Connection $connexion, SignalementRepository $signalements): JsonResponse
+    public function tableauDeBord(Request $request, TableauDeBordAdmin $tableau): JsonResponse
     {
-        $semaine = (new \DateTimeImmutable('-7 days'))->format('Y-m-d H:i:s');
-        $indicateur = static function (string $sql) use ($connexion, $semaine): array {
-            $ligne = $connexion->fetchAssociative($sql, ['semaine' => $semaine]);
-
-            return ['total' => (int) ($ligne['total'] ?? 0), 'semaine' => (int) ($ligne['semaine'] ?? 0)];
-        };
-
-        return $this->json([
-            'comptes' => $indicateur('SELECT COUNT(*) AS total, SUM(created_at >= :semaine) AS semaine FROM utilisateur'),
-            'articles' => $indicateur("SELECT COUNT(*) AS total, SUM(created_at >= :semaine) AS semaine FROM article WHERE statut <> 'VENDU'"),
-            'ventes' => $indicateur("SELECT COUNT(*) AS total, SUM(vendue_at >= :semaine) AS semaine FROM annonce WHERE statut = 'VENDUE'"),
-            'looks' => $indicateur('SELECT COUNT(*) AS total, SUM(created_at >= :semaine) AS semaine FROM look'),
-            'signalementsOuverts' => $signalements->compterOuverts(),
-        ]);
+        return $this->json($tableau->pour(Periode::depuis($request->query->get('jours'))));
     }
 
     #[Route('/journal', name: 'api_admin_journal', methods: ['GET'])]

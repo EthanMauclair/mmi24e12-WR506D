@@ -628,6 +628,78 @@ textarea:focus-visible,
   letter-spacing: -0.02em;
 }
 
+/* Tableaux de bord : rubriques, grille de chiffres, répartitions */
+.tableau,
+.rubrique {
+  display: flex;
+  flex-direction: column;
+}
+
+.tableau {
+  gap: 32px;
+  transition: opacity 0.15s;
+}
+
+.tableau--attente {
+  opacity: 0.55;
+}
+
+.rubrique {
+  gap: 14px;
+}
+
+.tuiles-kpi {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.cote-a-cote {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+  gap: 12px;
+}
+
+.sous-titre {
+  margin-bottom: 8px;
+  font: 600 15px/1.3 var(--police);
+}
+
+.repartition > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 3px 0;
+  font-size: 14px;
+}
+
+.repartition dd {
+  font-weight: 700;
+}
+
+@media (min-width: 600px) {
+  .tuiles-kpi {
+    grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  }
+}
+
+@media (min-width: 1024px) {
+  .tableau {
+    gap: 44px;
+  }
+
+  .rubrique,
+  .tuiles-kpi,
+  .cote-a-cote {
+    gap: 16px;
+  }
+
+  .cote-a-cote {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
 .carte-action {
   display: flex;
   align-items: center;
