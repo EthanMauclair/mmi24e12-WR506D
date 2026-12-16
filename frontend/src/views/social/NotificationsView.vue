@@ -40,6 +40,8 @@ function lien(n) {
     case 'RESERVATION_ANNULEE':
     case 'VENTE_CONCLUE':
       return d.annonceId ? { name: 'annonce', params: { id: d.annonceId } } : null
+    case 'EVALUATION_RECUE':
+      return { name: 'evaluations', params: { pseudo: session.utilisateur.pseudo } }
     case 'NOUVEAU_MESSAGE':
       return d.conversationId ? { name: 'conversation', params: { id: d.conversationId } } : null
     case 'LOOK_BROUILLON':
@@ -102,6 +104,7 @@ onMounted(charger)
             <component :is="lien(notification) ? RouterLink : 'p'" :to="lien(notification) ?? undefined" class="notification__texte">
               <i18n-t :keypath="`notifications.types.${notification.type}`" tag="span" scope="global">
                 <template #acteur><strong>@{{ notification.acteur?.pseudo }}</strong></template>
+                <template #note>{{ notification.donnees.note }}</template>
                 <template #titre><strong>« {{ notification.donnees.titre }} »</strong></template>
                 <template #logement><strong>« {{ notification.donnees.logement }} »</strong></template>
                 <template #article><strong>« {{ notification.donnees.article }} »</strong></template>

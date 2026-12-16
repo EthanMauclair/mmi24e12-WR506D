@@ -180,11 +180,26 @@
   "conditions": {
     "titre": "Conditions d'utilisation",
     "sections": [
-      { "titre": "Penderie", "texte": "Penderie t'aide à inventorier ce que tu possèdes, à composer des looks, à prêter et à vendre tes articles entre membres. L'application ne gère aucun paiement : acheteur et vendeur s'arrangent entre eux." },
-      { "titre": "Ton compte", "texte": "Tu es responsable de ce que tu publies. Les moins de 18 ans doivent être rattachés à un adulte, qui accepte la demande ; ils ne peuvent ni vendre ni réserver d'annonce." },
-      { "titre": "Ce que les autres voient", "texte": "Un compte est public par défaut ; un compte privé n'est vu que par les abonnés qu'il accepte. Un article privé n'est visible que des membres de son logement. L'emplacement de tes articles n'est jamais montré en dehors de ton logement." },
-      { "titre": "Signalements et modération", "texte": "Tout membre peut signaler un profil, un look, une annonce ou un commentaire. Lors d'un signalement, un administrateur peut consulter les contenus du compte concerné, y compris ses échanges sur le marché ; chaque consultation est inscrite au journal de l'administrateur. Il peut supprimer un contenu, bloquer ou bannir un compte." },
-      { "titre": "Tes données", "texte": "Tu peux supprimer ton compte à tout moment depuis les paramètres : ton profil, tes articles, tes looks, tes annonces et tes prêts sont alors effacés." }
+      {
+        "titre": "Penderie",
+        "texte": "Penderie t'aide à inventorier ce que tu possèdes, à composer des looks, à prêter et à vendre tes articles entre membres. L'application ne gère aucun paiement : acheteur et vendeur s'arrangent entre eux."
+      },
+      {
+        "titre": "Ton compte",
+        "texte": "Tu es responsable de ce que tu publies. Les moins de 18 ans doivent être rattachés à un adulte, qui accepte la demande ; ils ne peuvent ni vendre ni réserver d'annonce."
+      },
+      {
+        "titre": "Ce que les autres voient",
+        "texte": "Un compte est public par défaut ; un compte privé n'est vu que par les abonnés qu'il accepte. Un article privé n'est visible que des membres de son logement. L'emplacement de tes articles n'est jamais montré en dehors de ton logement."
+      },
+      {
+        "titre": "Signalements et modération",
+        "texte": "Tout membre peut signaler un profil, un look, une annonce ou un commentaire. Lors d'un signalement, un administrateur peut consulter les contenus du compte concerné, y compris ses échanges sur le marché ; chaque consultation est inscrite au journal de l'administrateur. Il peut supprimer un contenu, bloquer ou bannir un compte."
+      },
+      {
+        "titre": "Tes données",
+        "texte": "Tu peux supprimer ton compte à tout moment depuis les paramètres : ton profil, tes articles, tes looks, tes annonces et tes prêts sont alors effacés."
+      }
     ]
   },
   "rattachement": {
@@ -377,9 +392,21 @@
     "appartientA": "Appartient à",
     "choisirCategorie": "Choisir une catégorie",
     "confirmer": {
-      "rendre": { "bouton": "Marquer comme rendu", "texte": "« {titre} » réapparaîtra à son emplacement.", "titre": "Article rendu ?" },
-      "retirer": { "bouton": "Retirer de la vente", "texte": "L'annonce de « {titre} » sera retirée du marché et l'article retrouvera sa place.", "titre": "Retirer de la vente ?" },
-      "supprimer": { "bouton": "Supprimer définitivement", "texte": "« {titre} », ses photos et ses commentaires seront supprimés définitivement.", "titre": "Supprimer cet article ?" }
+      "rendre": {
+        "bouton": "Marquer comme rendu",
+        "texte": "« {titre} » réapparaîtra à son emplacement.",
+        "titre": "Article rendu ?"
+      },
+      "retirer": {
+        "bouton": "Retirer de la vente",
+        "texte": "L'annonce de « {titre} » sera retirée du marché et l'article retrouvera sa place.",
+        "titre": "Retirer de la vente ?"
+      },
+      "supprimer": {
+        "bouton": "Supprimer définitivement",
+        "texte": "« {titre} », ses photos et ses commentaires seront supprimés définitivement.",
+        "titre": "Supprimer cet article ?"
+      }
     },
     "dansCollection": "Visible dans ta Collection.",
     "deplacer": "Déplacer",
@@ -579,6 +606,7 @@
       "CONTENU_SUPPRIME": "Un administrateur a supprimé ton contenu {titre}.",
       "DEMANDE_ABONNEMENT": "{acteur} demande à te suivre.",
       "DEMANDE_LOGEMENT": "{acteur} demande à rejoindre le logement {logement}.",
+      "EVALUATION_RECUE": "{acteur} t'a donné la note de {note}/5 pour {titre}.",
       "INVITATION_LOGEMENT": "{acteur} t'invite à rejoindre le logement {logement}.",
       "LOOK_BROUILLON": "Ton look {titre} est repassé en brouillon : {article} n'est plus disponible.",
       "NOUVEAU_MESSAGE": "{acteur} t'a écrit à propos de {titre}.",
@@ -653,6 +681,30 @@
     "aucun": "Aucun achat pour l'instant",
     "aucunTexte": "Les annonces que tu réserves apparaissent ici.",
     "reserve": "Vendeur : {'@'}{pseudo} · réservé le {date}"
+  },
+  "favoris": {
+    "aucun": "Aucun favori pour l'instant",
+    "aucunTexte": "Touche le cœur d'une annonce pour la retrouver ici.",
+    "nombre": "Favori | {n} favori | {n} favoris",
+    "retirer": "Retirer des favoris",
+    "titre": "Mes favoris"
+  },
+  "evaluations": {
+    "aucune": "Aucune évaluation",
+    "aucuneTexte": "Les acheteurs peuvent évaluer le vendeur après une vente conclue.",
+    "commentaire": "Ton commentaire",
+    "evaluer": "Évaluer le vendeur",
+    "evaluerTitre": "Évaluer {'@'}{pseudo}",
+    "exemple": "Article conforme, échange agréable…",
+    "maNote": "Ton évaluation",
+    "nombre": "{n} évaluation | {n} évaluations",
+    "note": "Ta note",
+    "public": "Ta note et ton commentaire seront visibles de tous.",
+    "publier": "Publier mon évaluation",
+    "supprimerTexte": "Elle ne comptera plus dans la note du vendeur.",
+    "supprimerTitre": "Supprimer cette évaluation ?",
+    "sur5": "{note} sur 5",
+    "titre": "Évaluations de {'@'}{pseudo}"
   },
   "conversations": {
     "aucune": "Aucune conversation",
@@ -771,10 +823,26 @@
       "bannir": "Bannir",
       "bloquer": "Bloquer",
       "confirmer": {
-        "bannir": { "bouton": "Bannir le compte", "texte": "Le compte ne pourra plus se connecter ni être recréé avec la même adresse e-mail. L'action sera inscrite au journal.", "titre": "Bannir {'@'}{pseudo} ?" },
-        "bloquer": { "bouton": "Bloquer le compte", "texte": "Le compte ne pourra plus se connecter. Tu pourras le débloquer plus tard. L'action sera inscrite au journal.", "titre": "Bloquer {'@'}{pseudo} ?" },
-        "debloquer": { "bouton": "Débloquer le compte", "texte": "Le compte pourra de nouveau se connecter. L'action sera inscrite au journal.", "titre": "Débloquer {'@'}{pseudo} ?" },
-        "supprimer": { "bouton": "Supprimer le compte", "texte": "Le compte et toutes ses données (articles, looks, annonces) seront effacés définitivement. L'action sera inscrite au journal.", "titre": "Supprimer {'@'}{pseudo} ?" }
+        "bannir": {
+          "bouton": "Bannir le compte",
+          "texte": "Le compte ne pourra plus se connecter ni être recréé avec la même adresse e-mail. L'action sera inscrite au journal.",
+          "titre": "Bannir {'@'}{pseudo} ?"
+        },
+        "bloquer": {
+          "bouton": "Bloquer le compte",
+          "texte": "Le compte ne pourra plus se connecter. Tu pourras le débloquer plus tard. L'action sera inscrite au journal.",
+          "titre": "Bloquer {'@'}{pseudo} ?"
+        },
+        "debloquer": {
+          "bouton": "Débloquer le compte",
+          "texte": "Le compte pourra de nouveau se connecter. L'action sera inscrite au journal.",
+          "titre": "Débloquer {'@'}{pseudo} ?"
+        },
+        "supprimer": {
+          "bouton": "Supprimer le compte",
+          "texte": "Le compte et toutes ses données (articles, looks, annonces) seront effacés définitivement. L'action sera inscrite au journal.",
+          "titre": "Supprimer {'@'}{pseudo} ?"
+        }
       },
       "debloquer": "Débloquer",
       "inscritLe": "Inscrit le {date}",

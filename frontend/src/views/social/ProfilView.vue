@@ -9,6 +9,7 @@ import FiltreCategories from '@/components/FiltreCategories.vue'
 import Icone from '@/components/Icone.vue'
 import Pagination from '@/components/Pagination.vue'
 import TuileArticle from '@/components/TuileArticle.vue'
+import Etoiles from '@/components/marche/Etoiles.vue'
 import BoutonAbonnement from '@/components/social/BoutonAbonnement.vue'
 import CarteLook from '@/components/social/CarteLook.vue'
 import Signaler from '@/components/social/Signaler.vue'
@@ -18,7 +19,7 @@ import { formatPrix } from '@/utils/prix'
 
 // Maquettes 12a (mon profil), 12b (autre utilisateur), 12c (compte privé non suivi)
 const props = defineProps({ pseudo: { type: String, default: null } })
-const { t } = useI18n()
+const { t, n } = useI18n()
 const session = useSessionStore()
 
 const pseudoAffiche = computed(() => props.pseudo ?? session.utilisateur?.pseudo)
@@ -107,6 +108,10 @@ onMounted(charger)
     </header>
 
     <div class="page">
+      <RouterLink v-if="profil.evaluations.nombre" :to="{ name: 'evaluations', params: { pseudo: profil.pseudo } }" class="notes">
+        <Etoiles :note="profil.evaluations.moyenne" /><span class="texte-gras">{{ n(profil.evaluations.moyenne) }}</span>
+        <span class="texte-secondaire">{{ t('evaluations.nombre', profil.evaluations.nombre) }}</span>
+      </RouterLink>
       <p v-if="profil.bio" class="bio">{{ profil.bio }}</p>
       <BoutonAbonnement v-if="!estMoi" v-model:relation="profil.relation" :membre="profil" class="bouton--large abonnement" />
 
@@ -222,6 +227,16 @@ onMounted(charger)
 .bio {
   line-height: 1.5;
   white-space: pre-line;
+}
+
+.notes {
+  align-self: flex-start;
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 8px;
+  min-height: 44px;
+  color: var(--texte);
 }
 
 .raccourcis {

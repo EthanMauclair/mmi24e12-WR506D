@@ -63,6 +63,7 @@ onMounted(async () => {
       <div v-if="session.utilisateur" class="grille-2 raccourcis">
         <RouterLink :to="{ name: 'ventes' }" class="bouton bouton--contour"><Icone nom="etiquette" :taille="20" />{{ t('marche.mesVentes') }}</RouterLink>
         <RouterLink :to="{ name: 'achats' }" class="bouton bouton--contour"><Icone nom="marche" :taille="20" />{{ t('marche.mesAchats') }}</RouterLink>
+        <RouterLink :to="{ name: 'favoris' }" class="bouton bouton--contour raccourcis__large"><Icone nom="coeur" :taille="20" />{{ t('favoris.titre') }}</RouterLink>
       </div>
       <FiltreCategories v-model="categorieId" :categories="categories" />
 
@@ -102,10 +103,22 @@ onMounted(async () => {
   min-height: 48px;
 }
 
+.raccourcis__large {
+  grid-column: 1 / -1;
+}
+
 @media (min-width: 1024px) {
-  .saisie-recherche,
-  .raccourcis {
+  .saisie-recherche {
     max-width: 560px;
+  }
+
+  .raccourcis {
+    max-width: 720px;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .raccourcis__large {
+    grid-column: auto;
   }
 }
 </style>
