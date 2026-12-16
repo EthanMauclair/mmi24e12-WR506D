@@ -18,6 +18,7 @@ use App\Service\Compte\SuppressionCompte;
 use App\Service\Notifieur;
 use App\Service\Photo\PhotoInvalideException;
 use App\Service\Photo\TraitementPhoto;
+use App\Service\Statistiques\Periode;
 use App\Service\Statistiques\TableauDeBord;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Bundle\SecurityBundle\Security;
@@ -221,9 +222,9 @@ final class CompteController extends ApiController
     }
 
     #[Route('/moi/tableau-de-bord', name: 'api_moi_tableau_de_bord', methods: ['GET'])]
-    public function tableauDeBord(TableauDeBord $tableau): JsonResponse
+    public function tableauDeBord(Request $request, TableauDeBord $tableau): JsonResponse
     {
-        return $this->json($tableau->pour($this->moi()));
+        return $this->json($tableau->pour($this->moi(), Periode::depuis($request->query->get('jours'))));
     }
 
     // ---------------------------------------------------------------- Rattachement d'un mineur
