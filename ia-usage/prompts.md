@@ -704,6 +704,22 @@ Réponse à la proposition de faire le suivi des prêts avant la place de march�
 
 ---
 
+## 2026-12-14 — Accueil sans logement sur toute la largeur
+
+- **Outil** : Claude Code (Claude Opus 5.5)
+- **Branche** : `fix/accueil-sans-logement`
+
+**Prompt :**
+
+> Je veux commencer par faire une modif. Pour la page d'accueil, quand il n'y a pas de logment crée, le contenu de la page ne prends pas tout l'espace disponible. Règle ça, il y a la barre latérale sur la gauche, c'est bien mais le contenu lui ne prends pas tout l'espace disponible.
+
+**Résultat retenu :**
+- Contenu limité à 1120 px au lieu de 640 px, comme sur la maquette ordinateur D04
+- À partir de 1280 px : texte, étapes et bouton à gauche, illustration à droite ; en dessous, illustration au-dessus du texte, comme sur mobile
+- Vérifié dans Chrome à 390, 1024, 1280 et 1440 px (aucun débordement)
+
+---
+
 ## 2026-12-14 — Retour en arrière sur la création d'un logement
 
 - **Outil** : Claude Code (Claude Opus 5.5)
