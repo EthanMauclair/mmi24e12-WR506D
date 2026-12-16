@@ -207,13 +207,19 @@
               }
             ],
             "url": {
-              "raw": "{{baseUrl}}/moi/tableau-de-bord",
+              "raw": "{{baseUrl}}/moi/tableau-de-bord?jours=30",
               "host": [
                 "{{baseUrl}}"
               ],
               "path": [
                 "moi",
                 "tableau-de-bord"
+              ],
+              "query": [
+                {
+                  "key": "jours",
+                  "value": "30"
+                }
               ]
             }
           },
@@ -1514,6 +1520,119 @@
           ]
         },
         {
+          "name": "Ajouter aux favoris",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept-Language",
+                "value": "{{langue}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/annonces/{{annonceId}}/favori",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "annonces",
+                "{{annonceId}}",
+                "favori"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Statut 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Mes favoris",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept-Language",
+                "value": "{{langue}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/moi/favoris",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "moi",
+                "favoris"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Statut 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Retirer des favoris",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept-Language",
+                "value": "{{langue}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/annonces/{{annonceId}}/favori",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "annonces",
+                "{{annonceId}}",
+                "favori"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Statut 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
           "name": "Réserver",
           "request": {
             "method": "POST",
@@ -1546,6 +1665,57 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test('Statut 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Évaluer avant la vente (refusé)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept-Language",
+                "value": "{{langue}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/annonces/{{annonceId}}/evaluation",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "annonces",
+                "{{annonceId}}",
+                "evaluation"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"note\": 5,\n  \"commentaire\": \"Article conforme, envoi soigné.\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Statut 422', () => pm.response.to.have.status(422));"
                 ]
               }
             }
@@ -2471,6 +2641,44 @@
           ]
         },
         {
+          "name": "Évaluations de Camille",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept-Language",
+                "value": "{{langue}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/profils/camille.r/evaluations",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "profils",
+                "camille.r",
+                "evaluations"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Statut 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
           "name": "Profil privé non suivi (Noa vu par un visiteur)",
           "request": {
             "method": "GET",
@@ -3008,13 +3216,19 @@
               }
             ],
             "url": {
-              "raw": "{{baseUrl}}/admin/tableau-de-bord",
+              "raw": "{{baseUrl}}/admin/tableau-de-bord?jours=30",
               "host": [
                 "{{baseUrl}}"
               ],
               "path": [
                 "admin",
                 "tableau-de-bord"
+              ],
+              "query": [
+                {
+                  "key": "jours",
+                  "value": "30"
+                }
               ]
             }
           },

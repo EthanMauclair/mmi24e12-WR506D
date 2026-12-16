@@ -78,7 +78,7 @@ Avec `--group=demo`, s'ajoutent ces comptes (e-mail `<nom d'utilisateur>@exemple
 
 | Nom d'utilisateur | Situation |
 |---|---|
-| `lea.martin` | **Compte principal** : vit au logement « Paris, rue des Lilas » avec Camille et Julie ; articles privés, prêts (dont un en retard), annonce réservée par Julie, looks publiés et brouillons, invitée à rejoindre « Chez Mamie », demande de rattachement de Tom en attente |
+| `lea.martin` | **Compte principal** : vit au logement « Paris, rue des Lilas » avec Camille et Julie ; articles privés, prêts (dont un en retard), annonce réservée par Julie, looks publiés et brouillons, invitée à rejoindre « Chez Mamie », demande de rattachement de Tom en attente ; vues, ventes et évaluations pour remplir le tableau de bord |
 | `camille.r` | Partage le logement de Léa ; met en vente le manteau camel ; a publié « Look du dimanche », que seuls ses amis Julie, Noa et Léa M. peuvent commenter |
 | `julie.b` | Partage le logement de Léa ; a réservé la robe portefeuille ; prête une pochette à Léa |
 | `noa.p` | Compte **privé**, suivi par Léa ; deux demandes d'abonnement en attente ; annonce « Montre acier » signalée |
@@ -97,7 +97,11 @@ docker compose exec php bin/console app:admin:nommer lea.martin --retirer
 
 ## Fonctionnalités de l'API
 
-- **Compte** : inscription (prénom, e-mail, date de naissance, nom d'utilisateur, mot de passe, conditions), connexion par **session** (cookie `HttpOnly`), 5 essais au plus, mot de passe oublié par e-mail (lien valable 1 heure, à usage unique, réponse toujours neutre), réglages (public ou privé, langue, bio, photo), changement de mot de passe, suppression du compte, tableau de bord personnel.
+- **Compte** : inscription (prénom, e-mail, date de naissance, nom d'utilisateur, mot de passe, conditions), connexion par **session** (cookie `HttpOnly`), 5 essais au plus, mot de passe oublié par e-mail (lien valable 1 heure, à usage unique, réponse toujours neutre), réglages (public ou privé, langue, bio, photo), changement de mot de passe, suppression du compte.
+- **Tableau de bord personnel**, sur 7, 30 ou 90 jours, chaque mesure étant comparée à la période précédente :
+  - **mon audience** : abonnés et leur courbe, vues du profil, comptes touchés, interactions, taux d'engagement (interactions / vues des looks), trois meilleurs looks ;
+  - **ma boutique** : montant des ventes et courbe par mois, articles vendus, annonces par statut, vues, favoris et acheteurs intéressés par annonce, évaluations reçues, achats ;
+  - une **vue** est comptée une fois par jour, par membre et par contenu. Ne comptent pas : ses propres visites, celles des visiteurs sans compte et celles de l'administrateur.
 - **Mineurs** : un compte de moins de 18 ans demande son rattachement à un adulte. Tant que l'adulte n'a pas accepté, il est en **lecture seule** (403 sur toute écriture). Accepté, il rejoint les logements de son adulte ; il ne crée pas de logement, ne vend pas et ne réserve pas.
 - **Logements** : pas de propriétaire, tous les adultes ont les mêmes droits. On y entre par invitation (nom d'utilisateur) ou par lien d'invitation (un adulte accepte la demande). Quitter un logement supprime ses articles ; le dernier adulte qui part supprime le logement, avec ses mineurs.
 - **Pièces et stockages** : un type pris dans une liste gérée par l'administrateur, et un nom libre facultatif.
@@ -105,7 +109,7 @@ docker compose exec php bin/console app:admin:nommer lea.martin --retirer
 - **Scan** :
   - **photo** : l'API répond tout de suite (202) avec un numéro de tâche. Le conteneur `worker` envoie la photo à un modèle de vision d'OpenRouter, qui propose catégorie, nom, couleur, matière et marque. L'écran suit la tâche (en cours, terminé ou échec). 30 analyses par heure et par membre ; les tâches de plus de 24 heures sont nettoyées par `app:scans:nettoyer` ;
   - **code-barres** : livres sur Open Library (Google Books en secours), vinyles sur MusicBrainz.
-- **Marché** : prix fixe et état (neuf, très bon état, bon état, usé). Les étapes sont : réserver, annuler la réservation, marquer vendu. S'y ajoutent mes ventes, mes achats et une messagerie entre acheteur et vendeur. Une annonce ne montre jamais la pièce ni le stockage. Aucun paiement dans l'application.
+- **Marché** : prix fixe et état (neuf, très bon état, bon état, usé). Les étapes sont : réserver, annuler la réservation, marquer vendu. S'y ajoutent mes ventes, mes achats et une messagerie entre acheteur et vendeur, des **favoris**, et l'**évaluation** du vendeur (1 à 5 étoiles et un commentaire facultatif), réservée à l'acheteur, une seule fois, après la vente. La note moyenne est affichée sur le profil du vendeur et sur ses annonces. Une annonce ne montre jamais la pièce ni le stockage. Aucun paiement dans l'application.
 - **Prêts** : à un membre ou à un simple nom. La date du jour est automatique et la date de retour prévue facultative (badge « en retard »). L'article prêté est masqué dans le logement. Seul un prêt rendu peut être supprimé.
 - **Looks** : générateur selon la météo du jour à la ville choisie (géolocalisation ou saisie, via Open-Meteo). Il compose un look avec les articles rangés et non privés, en tenant compte de la zone de tenue et du climat de chaque catégorie. Un look est en brouillon ou publié, et reçoit des j'aime et des commentaires. Quand un de ses articles part en vente, en prêt ou en privé, il sort du look, qui **repasse en brouillon** avec un motif.
 - **Réseau social** :
@@ -115,7 +119,7 @@ docker compose exec php bin/console app:admin:nommer lea.martin --retirer
   - notifications ;
   - **signalement** d'un profil, d'un look, d'une annonce ou d'un commentaire, avec un motif.
 - **Back office** (administrateur) :
-  - tableau de bord global ;
+  - tableau de bord global, sur 7, 30 ou 90 jours : inscrits et leur courbe, membres (actifs, adultes et mineurs, bloqués, bannis), contenus, ventes et montant échangé, modération (signalements reçus et traités, délai, motifs, sanctions), comptes à surveiller ;
   - comptes : recherche, **inspection** d'un compte (contenus, commentaires, annonces, signalements, sanctions, conversations du marché), bloquer, débloquer, bannir (l'e-mail ne peut plus resservir), supprimer ;
   - listes fixes : catégories, types de pièces et de stockages. Une valeur encore utilisée ne peut pas être supprimée ;
   - signalements regroupés par contenu, avec la décision : classer, supprimer le contenu, supprimer et bloquer ou bannir l'auteur ;
@@ -151,8 +155,8 @@ Les écrans suivent les maquettes `penderie-maquettes` : une version mobile (390
   - logement : pièces, stockages, recherche « Où est rangé… ? », membres, invitations ;
   - scan : photo, analysée en arrière-plan, ou code-barres ;
   - article : fiche, modification, prêt, mise en vente ;
-  - social : fil, profil, abonnés, notifications, paramètres, tableau de bord ;
-  - marché : annonces, ventes, achats, messagerie, prêts ;
+  - social : fil, profil, abonnés, évaluations, notifications, paramètres, tableau de bord ;
+  - marché : annonces, favoris, ventes, achats, messagerie, prêts ;
   - looks : générateur, mes looks, page d'un look ;
   - back office : tableau de bord, comptes et inspection, listes fixes, signalements, journal.
 - **Langues** : tous les textes sont dans `frontend/src/i18n/` (`fr.json`, `en.json`, `pt.json`, mêmes clés dans les trois fichiers). Le caractère `@` s'y écrit `{'@'}` (syntaxe de vue-i18n).
@@ -162,7 +166,7 @@ Les écrans suivent les maquettes `penderie-maquettes` : une version mobile (390
 
 ## API
 
-La liste complète des demandes (132 routes), avec leurs paramètres, leurs réponses et leurs erreurs, est dans [backend/openapi.yaml](backend/openapi.yaml). Ouvrez-la dans [Swagger Editor](https://editor.swagger.io) ou importez-la dans Postman.
+La liste complète des demandes (138 routes), avec leurs paramètres, leurs réponses et leurs erreurs, est dans [backend/openapi.yaml](backend/openapi.yaml). Ouvrez-la dans [Swagger Editor](https://editor.swagger.io) ou importez-la dans Postman.
 
 - Les listes sont paginées par 20 : `{ elements, total, page, pages }`, avec `?page=2`.
 - Les listes d'articles se filtrent par catégorie : `?categorie=<id>`.

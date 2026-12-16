@@ -733,3 +733,29 @@ Réponse à la proposition de faire le suivi des prêts avant la place de march�
 - Cause : dans `EnTete`, la prop `retour` déclarait `String` avant `Boolean` ; Vue lisait alors l'attribut seul (`<EnTete retour />`) comme une chaîne vide, et la flèche n'était pas affichée
 - Ordre des types corrigé : le retour réapparaît sur quatre écrans (création d'un logement, invitation, page d'un look, conditions d'utilisation)
 - Vérifié dans Chrome à 390 et 1440 px : lien visible, le clic revient à la page précédente
+
+---
+
+## 2026-12-16 — Nouveaux indicateurs, favoris et évaluations
+
+- **Outil** : Claude Code (Claude Opus 5.5)
+- **Branche** : `feature/kpi-favoris-evaluations`
+
+**Prompts :**
+
+> On va retravailler les KPI. DOnne moi les KPI actuels des utilisateurs et admin. Fais moi une liste
+
+> Propose moi la nouvelle liste, je cherche quelque chose de complet et indispensable au projet, je ne veux pas que KPI générique qui sont hors périmètre.
+
+> ça ne me convient pas, inspire toi des KPI d'instagram et des KPI de vinted pour la partir utilisateur. Pour la partie admin ça ne me convient pas non plus, il doit pouvoir faire plein d'action pour modérer l'application et voir les données de l'application nombre d'inscrits etc. Refait les 2 listes
+
+> Utilisateurs : - dans MA boutique, enlève prix moyen, valeur en ligne, Délai moyen de vente / Admin : - dans les données, enlève part des annonces vendues / Reprends les favoris et les évaluations de Vinted / Faiq ça en 2 PR, tu peux enregistrer les vues. Commences
+
+**Résultat retenu :**
+- Première des deux PR : les données. Les actions de modération de l'administrateur viennent dans la seconde
+- Tableau de bord personnel en deux parties, « Mon audience » (Instagram) et « Ma boutique » (Vinted), sur 7, 30 ou 90 jours, avec comparaison à la période précédente
+- Tableau de bord de l'administrateur : inscrits, membres, contenus, marché, modération, comptes à surveiller
+- Enregistrement des vues : une par jour, par membre et par contenu, sans compter ses propres visites
+- Favoris sur les annonces et évaluation du vendeur par l'acheteur après la vente
+- Courbes accessibles : lecture au survol, au clavier, et tableau des chiffres
+- Vérifié par des tests de l'API et un parcours dans Chrome, en trois langues, à 390 et 1440 px
